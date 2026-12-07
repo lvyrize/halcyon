@@ -19,10 +19,10 @@ ShellRoot {
             groups: [
                 { name: "First things to try", rows: [
                     [["Super", "Q"], "Open a terminal."],
-                    [["Super", "R"], "Search for an app and open it."],
+                    [["Super", "R"], "Search for an app, an open window or a sum."],
                     [["Super", "Tab"], "Zoom out to see every window. Click one to fly back to it."],
                     [["Alt", "Tab"], "Switch to the next window, like on any other desktop."],
-                    [["Super", "1-9"], "Jump to one of nine spots on the canvas. Each app can have its own."],
+                    [["Super", "1-9"], "Jump to one of nine spots. Keep one app on each, like workspaces: the app is centred when you land."],
                     [["Super", "/"], "Open this guide again."]
                 ] }
             ]
@@ -48,8 +48,8 @@ ShellRoot {
                     [["4 fingers"], "Swipe to jump to the nearest window in that direction."]
                 ] },
                 { name: "Spots", rows: [
-                    [["Super", "1-9"], "Go to a spot."],
-                    [["Super", "Shift", "1-9"], "Send the focused window to a spot."],
+                    [["Super", "1-9"], "Go to a spot and centre the app there. Press again to switch between apps sharing it."],
+                    [["Super", "Shift", "1-9"], "Put the focused window at a spot. That app opens there from now on."],
                     [["Super", "Ctrl", "1-9"], "Move a spot to where you are now."]
                 ] }
             ]
@@ -61,9 +61,9 @@ ShellRoot {
             groups: [
                 { name: "Apps", rows: [
                     [["Super", "Q"], "Terminal (kitty)"],
-                    [["Super", "R"], "App launcher"],
+                    [["Super", "R"], "Launcher: apps, open windows, sums like 12*7, and Lock, Restart or Shut down"],
                     [["Super", "C"], "Close the window. Some apps keep running in the tray."],
-                    [["Super", "L"], "Lock the screen"]
+                    [["Super", "L"], "Lock the screen. It also locks by itself after 10 minutes (Settings)."]
                 ] },
                 { name: "Windows", rows: [
                     [["Alt", "Tab"], "Next window (Alt+Shift+Tab goes back)"],
@@ -79,14 +79,16 @@ ShellRoot {
                 ] },
                 { name: "Shell", rows: [
                     [["Super", "N"], "Notifications"],
+                    [["Super", "V"], "Clipboard history. Type to search, Enter copies it again."],
+                    [["Super", "B"], "System: CPU, memory, Bluetooth, and the power buttons"],
                     [["Super", "Shift", "W"], "Wallpaper picker"],
                     [["Super", "/"], "This guide"],
                     [["Super", "Alt", "R"], "Reload the config"]
                 ] },
                 { name: "Media and screenshots", rows: [
                     [["Super", "Space"], "Play or pause music"],
-                    [["Super", "Shift", "S"], "Screenshot an area to the clipboard (Print does the same)"],
-                    [["Super", "Print"], "Screenshot the whole screen to the clipboard"]
+                    [["Super", "Shift", "S"], "Screenshot an area. It's copied, saved in Pictures/Screenshots, and the dock shows Edit, Folder and Delete (Print does the same)"],
+                    [["Super", "Print"], "Screenshot the whole screen"]
                 ] }
             ]
         },

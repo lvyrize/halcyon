@@ -9,6 +9,7 @@ window_placement = "center"   # new windows open where you're looking
 
 autostart = [
   "qs -p ~/.config/driftwm/shell",                  # the dock, panels and notifications
+  "wl-paste --watch cliphist store",   # clipboard history (Super+V)
   "~/.config/driftwm/shell/bin/relaunch-all.sh",    # reopen the apps you had open last time
   "~/.config/driftwm/shell/bin/welcome.sh --first-run",  # the Welcome guide, once
 ]
@@ -71,9 +72,9 @@ path = "@HOME@/Pictures/Wallpapers/driftwm-default.png"  # wallpaper
 [keybindings]
 # apps
 "mod+q" = "exec kitty"
-"mod+r" = "exec-launcher"
+"mod+r" = "spawn qs -p @HOME@/.config/driftwm/shell ipc call island open run"   # search apps, windows, sums
 "mod+c" = "close-window"
-"mod+l" = "spawn swaylock -f -c 0c0c0a"
+"mod+l" = "spawn @HOME@/.config/driftwm/shell/bin/lock.sh"   # lock the screen
 
 # windows
 "mod+m" = "spawn @HOME@/.config/driftwm/shell/bin/maximize.py"   # fill the screen with gaps (press again to undo)
@@ -89,35 +90,38 @@ path = "@HOME@/Pictures/Wallpapers/driftwm-default.png"  # wallpaper
 
 # shell
 "mod+n" = "spawn qs -p @HOME@/.config/driftwm/shell ipc call island open ntf"   # notifications
+"mod+v" = "spawn qs -p @HOME@/.config/driftwm/shell ipc call island open clip"   # clipboard history
+"mod+alt+c" = "spawn qs -p @HOME@/.config/driftwm/shell ipc call island open clip"
+"mod+b" = "spawn qs -p @HOME@/.config/driftwm/shell ipc call island open sys"   # system: stats, Bluetooth, power
 "mod+shift+w" = "spawn @HOME@/.config/driftwm/shell/bin/walls-toggle.sh"         # wallpaper picker
 "mod+slash" = "spawn @HOME@/.config/driftwm/shell/bin/welcome.sh"                # this guide again
 "mod+alt+r" = "reload-config"
 
 # media and screenshots
-"mod+space" = "spawn playerctl play-pause"
-"mod+shift+s" = "spawn grim -g \"$(slurp -d)\" - | wl-copy"   # area to clipboard
-"Print" = "spawn grim -g \"$(slurp -d)\" - | wl-copy"
-"super+Print" = "spawn grim - | wl-copy"                        # whole screen to clipboard
+"mod+space" = "spawn qs -p @HOME@/.config/driftwm/shell ipc call island playpause"   # play or pause music
+"mod+shift+s" = "spawn @HOME@/.config/driftwm/shell/bin/shot.sh area"   # screenshot an area: copied, saved, preview in the dock
+"Print" = "spawn @HOME@/.config/driftwm/shell/bin/shot.sh area"
+"super+Print" = "spawn @HOME@/.config/driftwm/shell/bin/shot.sh screen"           # the whole screen
 
 # spots
-"mod+1" = "spawn @HOME@/.config/driftwm/shell/bin/go-to-spot.sh 1"
-"mod+2" = "spawn @HOME@/.config/driftwm/shell/bin/go-to-spot.sh 2"
-"mod+3" = "spawn @HOME@/.config/driftwm/shell/bin/go-to-spot.sh 3"
-"mod+4" = "spawn @HOME@/.config/driftwm/shell/bin/go-to-spot.sh 4"
-"mod+5" = "spawn @HOME@/.config/driftwm/shell/bin/go-to-spot.sh 5"
-"mod+6" = "spawn @HOME@/.config/driftwm/shell/bin/go-to-spot.sh 6"
-"mod+7" = "spawn @HOME@/.config/driftwm/shell/bin/go-to-spot.sh 7"
-"mod+8" = "spawn @HOME@/.config/driftwm/shell/bin/go-to-spot.sh 8"
-"mod+9" = "spawn @HOME@/.config/driftwm/shell/bin/go-to-spot.sh 9"
-"mod+shift+1" = "move-to-bookmark 1"
-"mod+shift+2" = "move-to-bookmark 2"
-"mod+shift+3" = "move-to-bookmark 3"
-"mod+shift+4" = "move-to-bookmark 4"
-"mod+shift+5" = "move-to-bookmark 5"
-"mod+shift+6" = "move-to-bookmark 6"
-"mod+shift+7" = "move-to-bookmark 7"
-"mod+shift+8" = "move-to-bookmark 8"
-"mod+shift+9" = "move-to-bookmark 9"
+"mod+1" = "spawn qs -p @HOME@/.config/driftwm/shell ipc call island spot 1"   # fly to the app at spot 1 and centre it (again: next app there)
+"mod+2" = "spawn qs -p @HOME@/.config/driftwm/shell ipc call island spot 2"
+"mod+3" = "spawn qs -p @HOME@/.config/driftwm/shell ipc call island spot 3"
+"mod+4" = "spawn qs -p @HOME@/.config/driftwm/shell ipc call island spot 4"
+"mod+5" = "spawn qs -p @HOME@/.config/driftwm/shell ipc call island spot 5"
+"mod+6" = "spawn qs -p @HOME@/.config/driftwm/shell ipc call island spot 6"
+"mod+7" = "spawn qs -p @HOME@/.config/driftwm/shell ipc call island spot 7"
+"mod+8" = "spawn qs -p @HOME@/.config/driftwm/shell ipc call island spot 8"
+"mod+9" = "spawn qs -p @HOME@/.config/driftwm/shell ipc call island spot 9"
+"mod+shift+1" = "spawn qs -p @HOME@/.config/driftwm/shell ipc call island send 1"   # put the window at spot 1; the app opens there from now on
+"mod+shift+2" = "spawn qs -p @HOME@/.config/driftwm/shell ipc call island send 2"
+"mod+shift+3" = "spawn qs -p @HOME@/.config/driftwm/shell ipc call island send 3"
+"mod+shift+4" = "spawn qs -p @HOME@/.config/driftwm/shell ipc call island send 4"
+"mod+shift+5" = "spawn qs -p @HOME@/.config/driftwm/shell ipc call island send 5"
+"mod+shift+6" = "spawn qs -p @HOME@/.config/driftwm/shell ipc call island send 6"
+"mod+shift+7" = "spawn qs -p @HOME@/.config/driftwm/shell ipc call island send 7"
+"mod+shift+8" = "spawn qs -p @HOME@/.config/driftwm/shell ipc call island send 8"
+"mod+shift+9" = "spawn qs -p @HOME@/.config/driftwm/shell ipc call island send 9"
 "mod+ctrl+1" = "set-bookmark 1"
 "mod+ctrl+2" = "set-bookmark 2"
 "mod+ctrl+3" = "set-bookmark 3"

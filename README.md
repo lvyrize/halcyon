@@ -53,18 +53,20 @@ Super is the Windows key. These are the ones you'll use most. The Welcome guide 
 | Keys | What they do |
 |---|---|
 | Super+Q | Terminal |
-| Super+R | App launcher |
+| Super+R | Launcher: apps, open windows, sums, Lock and Shut down |
 | Super+C | Close the window |
 | Super+Tab | See every window, then click one to fly to it |
 | Alt+Tab | Next window, Alt+Shift+Tab goes back |
 | Super+arrow keys | Jump to the nearest window in that direction |
-| Super+1 to 9 | Go to a spot |
-| Super+Shift+1 to 9 | Send the focused window to a spot |
+| Super+1 to 9 | Go to a spot and centre its app. Again to switch between apps there |
+| Super+Shift+1 to 9 | Put the window at a spot. That app opens there from now on |
 | Super+M | Fill the screen with gaps, again to undo |
 | Super+Shift+W | Wallpaper picker |
 | Super+N | Notifications |
+| Super+V | Clipboard history |
+| Super+B | System: CPU, memory, Bluetooth, power |
 | Super+L | Lock the screen |
-| Super+Shift+S | Screenshot an area to the clipboard |
+| Super+Shift+S | Screenshot an area: copied, saved, with Edit in the dock |
 | Super+/ | The Welcome guide |
 | Super+Alt+R | Reload the config after editing it |
 

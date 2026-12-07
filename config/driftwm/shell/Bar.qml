@@ -20,7 +20,9 @@ PanelWindow {
     color: "transparent"
     WlrLayershell.namespace: "drift-shell"
     WlrLayershell.layer: WlrLayer.Top
-    WlrLayershell.keyboardFocus: Ui.panel !== "" ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+    // the launcher and the clipboard take the keyboard right away, so you can type straight in
+    WlrLayershell.keyboardFocus: Ui.panel === "run" || Ui.panel === "clip" ? WlrKeyboardFocus.Exclusive
+                               : Ui.panel !== "" ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
     readonly property int gap: 6
     readonly property int barH: 32
@@ -28,10 +30,7 @@ PanelWindow {
     readonly property var sink: Pipewire.defaultAudioSink
     readonly property var source: Pipewire.defaultAudioSource
     readonly property var streams: Pipewire.nodes.values.filter(n => n.isStream && !n.isSink && n.audio)
-    readonly property var player: {
-        const ps = Mpris.players.values.filter(p => !(p.dbusName || "").includes("playerctld"))
-        return ps.find(p => p.isPlaying) || ps[0] || null
-    }
+    readonly property var player: Ui.player   // music apps only, see Ui.musicApps
     readonly property real vol: sink && sink.audio ? sink.audio.volume : 0
     readonly property bool muted: sink && sink.audio ? sink.audio.muted : false
     readonly property bool sidesShown: Ui.sides || dockHover.hovered || Ui.panel !== ""
@@ -41,12 +40,14 @@ PanelWindow {
     function nudge(d) { if (Ui.scrollVolume) setVol(vol + d) }
     function fmt(s) { s = Math.max(0, Math.floor(s)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0") }
     function appName(n) { const p = n.properties || {}; return p["application.name"] || p["application.process.binary"] || n.description || n.nickname || n.name || "App" }
+    // open something through driftwm, so it gets the session's environment rather than the shell's
+    function launch(args) { Quickshell.execDetached(["driftwm", "msg", "action", "exec " + args.map(Launcher.quote).join(" ")]) }
     function osd() {
-        if (!armed || Ui.panel === "vol" || island.flash === "toast") return
+        if (!armed || Ui.panel === "vol" || island.flash === "toast" || island.flash === "shot") return
         island.flash = "osd"; tt.interval = 1600; tt.restart()
     }
     function spotFlash() {
-        if (!armed || Ui.panel !== "" || island.flash === "toast" || Spots.current === "") return
+        if (!armed || Ui.panel !== "" || island.flash === "toast" || island.flash === "shot" || Spots.current === "") return
         island.flash = "spot"; tt.interval = 1700; tt.restart()
     }
 
@@ -98,6 +99,15 @@ PanelWindow {
             island.toast = n; island.flash = "toast"; tt.interval = 5000; tt.restart()
         }
     }
+    Connections {
+        target: Ui
+        function onShotTaken(p) {
+            island.shot = p
+            island.shotThumb = "file://" + Quickshell.env("HOME") + "/.cache/driftwm-shell/shot.png?" + Date.now()
+            if (Ui.panel !== "") Ui.panel = ""
+            island.flash = "shot"; tt.interval = 6000; tt.restart()
+        }
+    }
 
 
     readonly property int dockH: Theme.barHeight   // the dock strip, flush with the top edge
@@ -118,18 +128,22 @@ PanelWindow {
 
     Rectangle {
         id: island
-        property string flash: ""      // toast | osd | spot
+        property string flash: ""      // toast | osd | spot | shot
         property var toast: null
+        property string shot: ""       // the last screenshot, and its small preview
+        property string shotThumb: ""
         property bool expanded: false  // music: strip only, or the full player below
         readonly property bool playing: !!(win.player && win.player.isPlaying)
         readonly property string mode: Ui.panel ? Ui.panel
                                      : flash !== "" ? flash
                                      : playing ? (expanded ? "player" : "media") : "idle"
         // what drops down under the strip (nothing for idle / media)
-        readonly property var page: ({ player: pPlayer, osd: pOsd, toast: pToast, spot: pSpot,
-                                       vol: pVol, sys: pSys, tray: pTray, settings: pSet, cal: pCal, ntf: pNtf })[mode] || null
-        readonly property real want: ({ player: 440, osd: 300, toast: 420, spot: Math.min(420, spotRow.implicitWidth + 30),
-                                        vol: 360, sys: 360, tray: 360, settings: 380, cal: 360, ntf: 380 })[mode] || 0
+        readonly property var page: ({ player: pPlayer, osd: pOsd, toast: pToast, spot: pSpot, shot: pShot,
+                                       vol: pVol, sys: pSys, tray: pTray, settings: pSet, cal: pCal, ntf: pNtf,
+                                       run: pRun, clip: pClip })[mode] || null
+        readonly property real want: ({ player: 440, osd: 300, toast: 420, spot: Math.min(420, spotRow.implicitWidth + 30), shot: 420,
+                                        vol: 360, sys: 360, tray: 360, settings: 380, cal: 360, ntf: 380,
+                                        run: 480, clip: 460 })[mode] || 0
         readonly property bool big: page !== null
         onPlayingChanged: if (!playing) expanded = false
 
@@ -539,6 +553,77 @@ PanelWindow {
                         StatCard { width: (parent.width - 6) / 2; icon: "memory-stick"; label: "RAM"; value: Sys.gib(Sys.memUsed); unit: "/ " + Sys.gib(Sys.memTotal) + " G"; frac: Sys.memUsed / Sys.memTotal }
                         StatCard { width: (parent.width - 6) / 2; icon: "hard-drive"; label: "Disk"; value: Math.round(Sys.diskUsed / 1048576); unit: "/ " + Math.round(Sys.diskTotal / 1048576) + " G"; frac: Sys.diskUsed / Sys.diskTotal }
                     }
+                    BtCard {}
+                    Item { width: 1; height: 2 }
+                    PowerRow {}
+                }
+            }
+        }
+
+        // --- launcher (Super+R) ---
+        Page {
+            id: pRun
+            shown: island.mode === "run"
+            width: island.width
+            y: win.dockH
+            body: Component { RunPage {} }
+        }
+
+        // --- clipboard history (Super+V) ---
+        Page {
+            id: pClip
+            shown: island.mode === "clip"
+            width: island.width
+            y: win.dockH
+            body: Component { ClipPage {} }
+        }
+
+        // --- a screenshot was taken ---
+        Page {
+            id: pShot
+            shown: island.mode === "shot"
+            width: island.width; pad: 0
+            y: win.dockH
+            Item {
+                width: parent.width; height: 90
+                // keep it up while the mouse is on it
+                HoverHandler { onHoveredChanged: hovered ? tt.stop() : tt.restart() }
+                RoundImage {
+                    x: 14; width: 112; height: 63; radius: 10
+                    anchors.verticalCenter: parent.verticalCenter
+                    source: island.shotThumb
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: { island.flash = ""; win.launch(["xdg-open", island.shot]) }
+                    }
+                }
+                Column {
+                    x: 140; width: parent.width - 140 - 12
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 8
+                    Column {
+                        width: parent.width
+                        spacing: 2
+                        T { bold: true; text: "Screenshot copied" }
+                        T { small: true; dim: true; width: parent.width; text: "Saved in " + island.shot.split("/").slice(-3, -1).join("/") }
+                    }
+                    Row {
+                        spacing: 2
+                        x: -6
+                        SidePill {
+                            icon: "pencil"; text: "Edit"
+                            onClicked: { island.flash = ""; win.launch(["satty", "-f", island.shot, "-o", island.shot, "--copy-command", "wl-copy", "--early-exit"]) }
+                        }
+                        SidePill {
+                            icon: "folder-open"; text: "Folder"
+                            onClicked: { island.flash = ""; win.launch(["xdg-open", island.shot.split("/").slice(0, -1).join("/")]) }
+                        }
+                        SidePill {
+                            icon: "trash-2"; text: "Delete"
+                            onClicked: { island.flash = ""; Quickshell.execDetached(["rm", "-f", "--", island.shot]) }
+                        }
+                    }
                 }
             }
         }
@@ -942,6 +1027,20 @@ PanelWindow {
                     Item { width: 1; height: 2 }
                     T { small: true; dim: true; text: "Notifications" }
                     Toggle { text: "Do not disturb"; on: Notifs.dnd; onToggled: v => Notifs.dnd = v }
+
+                    // ---- lock ----
+                    Item { width: 1; height: 2 }
+                    Item {
+                        width: parent.width; height: 30
+                        T { x: 2; anchors.verticalCenter: parent.verticalCenter; text: "Lock after" }
+                        Seg {
+                            anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+                            options: [["5 min", 5], ["10 min", 10], ["30 min", 30], ["Never", 0]]
+                            value: Ui.cfg.lockAfter
+                            onPicked: v => Ui.set("lockAfter", v)
+                        }
+                    }
                 }
             }
         }

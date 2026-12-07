@@ -15,9 +15,12 @@ PACKAGES=(
   quickshell          # the dock, panels and notifications
   matugen             # colors from your wallpaper
   kitty               # terminal (Super+Q)
-  fuzzel              # app launcher (Super+R)
-  swaylock            # lock screen (Super+L)
-  grim slurp wl-clipboard   # screenshots
+  fuzzel              # wallpaper search
+  swaylock            # backup lock screen
+  grim slurp wl-clipboard satty   # screenshots, and Edit in the preview
+  cliphist            # clipboard history (Super+V)
+  libqalculate        # sums in the launcher
+  bluez bluez-utils   # Bluetooth in the System panel
   playerctl           # music controls
   wireplumber pavucontrol   # sound
   xwayland-satellite  # X11 apps and games
