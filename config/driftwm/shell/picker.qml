@@ -16,6 +16,7 @@ ShellRoot {
     property string filter: "all"
     property string query: ""
     property string style: "original"
+    property bool live: false          // the picture drifts as you move around the canvas
     property real target: 0
     property real pos: 0
     property bool busy: false
@@ -57,9 +58,9 @@ ShellRoot {
     function apply() {
         if (!cur || busy) return
         busy = true
-        toast.show(cur.kind !== "picture" || style === "original" ? "Applying…" : style === "ascii" ? "Converting to ASCII…" : "Dithering…", false)
+        toast.show(cur.kind !== "picture" ? "Applying…" : style === "ascii" ? "Converting to ASCII…" : style !== "original" ? "Dithering…" : live ? "Going live…" : "Applying…", false)
         applyProc.entry = cur
-        applyProc.command = [root.home + "/.config/driftwm/shell/bin/walls-apply.sh", cur.path, style]
+        applyProc.command = [root.home + "/.config/driftwm/shell/bin/walls-apply.sh", cur.path, style, live ? "live" : ""]
         applyProc.running = true
         flash.go(cur.thumb)
         carousel.pulse()
@@ -94,12 +95,16 @@ ShellRoot {
     // start on the wallpaper that is set now (and its style)
     Process {
         running: true
-        command: ["sed", "-n", "s/^path = \"\\(.*\\)\"  # wallpaper$/\\1/p", root.home + "/.config/driftwm/config.toml"]
+        command: ["sh", "-c", 'cat "$HOME/.cache/driftwm-walls/current" 2>/dev/null || sed -n "s/^path = \\"\\(.*\\)\\"  # wallpaper$/\\1/p" "$HOME/.config/driftwm/config.toml"']
         stdout: StdioCollector {
             onStreamFinished: {
-                const full = text.trim()
+                const lines = text.trim().split("\n")
+                const full = lines[0] || ""
+                root.live = lines[1] === "live" || lines[2] === "live"
+                if (lines[1] === "live") root.style = "theme"
+                if (["original", "cream", "teal", "theme", "ascii"].includes(lines[1])) root.style = lines[1]
                 let n = full.split("/").pop()
-                const m = full.includes("/dithered/") ? n.match(/^(.*)-(cream|teal|ascii)\.png$/) : null
+                const m = full.includes("/dithered/") ? n.match(/^(.*)-(original|cream|teal|theme|ascii)(-live)?\.(png|jpg)$/) : null
                 if (m) { root.style = m[2]; n = m[1] }
                 const k = root.list.findIndex(e => e.name === n || e.name.replace(/\.[^.]+$/, "") === n)
                 if (k >= 0) { root.target = k; root.pos = k }
@@ -427,7 +432,7 @@ ShellRoot {
                 }
                 Sep {}
                 Repeater {
-                    model: [["original", "Original"], ["cream", "Dithered · Cream"], ["teal", "Dithered · Teal"], ["ascii", "ASCII"]]
+                    model: [["original", "Original"], ["cream", "Dithered · Cream"], ["teal", "Dithered · Teal"], ["theme", "Dithered · Theme colours"], ["ascii", "ASCII"]]
                     IconBtn {
                         required property var modelData
                         size: 30; tipUp: true
@@ -437,6 +442,15 @@ ShellRoot {
                         Image { anchors.centerIn: parent; width: 16; height: 16; source: "icons/sw-" + parent.modelData[0] + ".png"; smooth: false
                                 layer.enabled: true; layer.effect: MultiEffect { maskEnabled: true; maskSource: swMask } }
                     }
+                }
+                // Live works with every style: the picture drifts a little as you move around
+                IconBtn {
+                    size: 30; tipUp: true
+                    tip: root.live ? "Live: on" : "Live: off"
+                    on: root.live
+                    onClicked: root.live = !root.live
+                    Image { anchors.centerIn: parent; width: 16; height: 16; source: "icons/sw-live.png"; smooth: false
+                            layer.enabled: true; layer.effect: MultiEffect { maskEnabled: true; maskSource: swMask } }
                 }
                 Sep {}
                 IconBtn { size: 30; tipUp: true; icon: "heart"; tip: root.isFav(root.cur) ? "Unfavorite" : "Favorite"; on: root.isFav(root.cur); onClicked: root.toggleFav() }

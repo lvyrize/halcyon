@@ -5,4 +5,5 @@ config/driftwm/shell/theme.json
 config/driftwm/shell/settings.json
 config/driftwm/shell/walls.json
 config/driftwm/shell/launches.json
-config/driftwm/shell/homes.json
+config/driftwm/shell/pins.json
+config/driftwm/hypr/theme.lua

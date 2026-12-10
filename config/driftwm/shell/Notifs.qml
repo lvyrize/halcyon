@@ -18,9 +18,15 @@ Singleton {
         return m < 1 ? "Now" : m < 60 ? m + "m ago" : Math.floor(m / 60) + "h ago"
     }
     function clear() { for (const n of server.trackedNotifications.values.slice()) n.dismiss() }
+    // clicking a notification: let the app open what it's about (a chat, a download),
+    // and bring its window up, wherever it is
     function open(n) {
+        if (!n) return
+        const names = [n.desktopEntry, n.appName]
         const a = n.actions.find(a => a.identifier === "default")
         if (a) a.invoke()
+        Spots.focusApp(names)
+        if (!a && n.tracked) n.dismiss()
     }
 
     NotificationServer {

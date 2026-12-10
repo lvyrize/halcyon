@@ -5,12 +5,12 @@
 
 mod_key = "super"
 focus_follows_mouse = false
-window_placement = "center"   # new windows open where you're looking
+window_placement = "auto"     # a new app opens beside the one you're in (never on top of it), and you fly to it
 
 autostart = [
   "qs -p ~/.config/driftwm/shell",                  # the dock, panels and notifications
   "wl-paste --watch cliphist store",   # clipboard history (Super+V)
-  "~/.config/driftwm/shell/bin/relaunch-all.sh",    # reopen the apps you had open last time
+  "~/.config/driftwm/shell/bin/reopen.py",          # reopen the apps you had open last time, or before switching
   "~/.config/driftwm/shell/bin/welcome.sh --first-run",  # the Welcome guide, once
 ]
 
@@ -20,26 +20,15 @@ LAUNCHER = "fuzzel --config @HOME@/.config/driftwm/fuzzel.ini"
 
 [input.keyboard]
 layout = "us"
+repeat_delay = 600   # ms held before a key repeats (driftwm's 200 felt instant)
+repeat_rate = 25     # repeats per second once it starts
 
 [input.mouse]
 accel_profile = "flat"
 
 [navigation]
-camera_speed = 0.35           # how fast the view flies between spots
+camera_speed = 0.35           # how fast the view flies to a window
 auto_navigate_on_click = true # clicking a half-visible window slides it into view
-
-# Spots: places on the canvas you can jump to with Super+1..9.
-# Super+Ctrl+number moves a spot to where you are now.
-[navigation.bookmarks]
-"1" = [0, 0]
-"2" = [3000, 0]
-"3" = [6000, 0]
-"4" = [9000, 0]
-"5" = [12000, 0]
-"6" = [15000, 0]
-"7" = [18000, 0]
-"8" = [21000, 0]
-"9" = [24000, 0]
 
 [zoom]
 reset_on_new_window = true
@@ -73,6 +62,8 @@ path = "@HOME@/Pictures/Wallpapers/driftwm-default.png"  # wallpaper
 # apps
 "mod+q" = "exec kitty"
 "mod+r" = "spawn qs -p @HOME@/.config/driftwm/shell ipc call island open run"   # search apps, windows, sums
+"mod+period" = "spawn qs -p @HOME@/.config/driftwm/shell ipc call island tab emoji"   # emoji picker
+"mod+d" = "spawn qs -p @HOME@/.config/driftwm/shell ipc call island shelf"   # the shelf: canvas map, note, focus timer
 "mod+c" = "close-window"
 "mod+l" = "spawn @HOME@/.config/driftwm/shell/bin/lock.sh"   # lock the screen
 
@@ -82,8 +73,10 @@ path = "@HOME@/Pictures/Wallpapers/driftwm-default.png"  # wallpaper
 "mod+shift+f" = "toggle-fullscreen"
 
 # zoom
-"mod+tab" = "zoom-to-fit"     # see everything, then click a window to fly to it
-"mod+w" = "zoom-to-fit"
+"mod+tab" = "spawn qs -p @HOME@/.config/driftwm/shell ipc call island overview"   # zoom out over everything, windows labelled; again to go back
+"alt+tab" = "spawn qs -p @HOME@/.config/driftwm/shell ipc call island next"   # switch apps, most recent first
+"alt+shift+tab" = "spawn qs -p @HOME@/.config/driftwm/shell ipc call island prev"
+"mod+w" = "zoom-to-fit"         # zoom out to see the whole canvas
 "mod+0" = "zoom-reset"
 "mod+minus" = "zoom-out"
 "mod+equal" = "zoom-in"
@@ -99,43 +92,35 @@ path = "@HOME@/Pictures/Wallpapers/driftwm-default.png"  # wallpaper
 
 # media and screenshots
 "mod+space" = "spawn qs -p @HOME@/.config/driftwm/shell ipc call island playpause"   # play or pause music
-"mod+shift+s" = "spawn @HOME@/.config/driftwm/shell/bin/shot.sh area"   # screenshot an area: copied, saved, preview in the dock
-"Print" = "spawn @HOME@/.config/driftwm/shell/bin/shot.sh area"
+"mod+shift+s" = "spawn qs -p @HOME@/.config/driftwm/shell ipc call island snap"   # freeze the screen, then take a photo or record a video (again: stop recording)
+"Print" = "spawn qs -p @HOME@/.config/driftwm/shell ipc call island snap"
 "super+Print" = "spawn @HOME@/.config/driftwm/shell/bin/shot.sh screen"           # the whole screen
 
-# spots
-"mod+1" = "spawn qs -p @HOME@/.config/driftwm/shell ipc call island spot 1"   # fly to the app at spot 1 and centre it (again: next app there)
-"mod+2" = "spawn qs -p @HOME@/.config/driftwm/shell ipc call island spot 2"
-"mod+3" = "spawn qs -p @HOME@/.config/driftwm/shell ipc call island spot 3"
-"mod+4" = "spawn qs -p @HOME@/.config/driftwm/shell ipc call island spot 4"
-"mod+5" = "spawn qs -p @HOME@/.config/driftwm/shell ipc call island spot 5"
-"mod+6" = "spawn qs -p @HOME@/.config/driftwm/shell ipc call island spot 6"
-"mod+7" = "spawn qs -p @HOME@/.config/driftwm/shell ipc call island spot 7"
-"mod+8" = "spawn qs -p @HOME@/.config/driftwm/shell ipc call island spot 8"
-"mod+9" = "spawn qs -p @HOME@/.config/driftwm/shell ipc call island spot 9"
-"mod+shift+1" = "spawn qs -p @HOME@/.config/driftwm/shell ipc call island send 1"   # put the window at spot 1; the app opens there from now on
-"mod+shift+2" = "spawn qs -p @HOME@/.config/driftwm/shell ipc call island send 2"
-"mod+shift+3" = "spawn qs -p @HOME@/.config/driftwm/shell ipc call island send 3"
-"mod+shift+4" = "spawn qs -p @HOME@/.config/driftwm/shell ipc call island send 4"
-"mod+shift+5" = "spawn qs -p @HOME@/.config/driftwm/shell ipc call island send 5"
-"mod+shift+6" = "spawn qs -p @HOME@/.config/driftwm/shell ipc call island send 6"
-"mod+shift+7" = "spawn qs -p @HOME@/.config/driftwm/shell ipc call island send 7"
-"mod+shift+8" = "spawn qs -p @HOME@/.config/driftwm/shell ipc call island send 8"
-"mod+shift+9" = "spawn qs -p @HOME@/.config/driftwm/shell ipc call island send 9"
-"mod+ctrl+1" = "set-bookmark 1"
-"mod+ctrl+2" = "set-bookmark 2"
-"mod+ctrl+3" = "set-bookmark 3"
-"mod+ctrl+4" = "set-bookmark 4"
-"mod+ctrl+5" = "set-bookmark 5"
-"mod+ctrl+6" = "set-bookmark 6"
-"mod+ctrl+7" = "set-bookmark 7"
-"mod+ctrl+8" = "set-bookmark 8"
-"mod+ctrl+9" = "set-bookmark 9"
+# apps by number (pins live in shell/pins.json)
+"mod+1" = "spawn qs -p @HOME@/.config/driftwm/shell ipc call island app 1"   # go to app 1 and centre it (again: its next window); opens it if pinned and closed
+"mod+2" = "spawn qs -p @HOME@/.config/driftwm/shell ipc call island app 2"
+"mod+3" = "spawn qs -p @HOME@/.config/driftwm/shell ipc call island app 3"
+"mod+4" = "spawn qs -p @HOME@/.config/driftwm/shell ipc call island app 4"
+"mod+5" = "spawn qs -p @HOME@/.config/driftwm/shell ipc call island app 5"
+"mod+6" = "spawn qs -p @HOME@/.config/driftwm/shell ipc call island app 6"
+"mod+7" = "spawn qs -p @HOME@/.config/driftwm/shell ipc call island app 7"
+"mod+8" = "spawn qs -p @HOME@/.config/driftwm/shell ipc call island app 8"
+"mod+9" = "spawn qs -p @HOME@/.config/driftwm/shell ipc call island app 9"
+"mod+shift+1" = "spawn qs -p @HOME@/.config/driftwm/shell ipc call island pin 1"   # pin the app you're in to number 1 (again: unpin)
+"mod+shift+2" = "spawn qs -p @HOME@/.config/driftwm/shell ipc call island pin 2"
+"mod+shift+3" = "spawn qs -p @HOME@/.config/driftwm/shell ipc call island pin 3"
+"mod+shift+4" = "spawn qs -p @HOME@/.config/driftwm/shell ipc call island pin 4"
+"mod+shift+5" = "spawn qs -p @HOME@/.config/driftwm/shell ipc call island pin 5"
+"mod+shift+6" = "spawn qs -p @HOME@/.config/driftwm/shell ipc call island pin 6"
+"mod+shift+7" = "spawn qs -p @HOME@/.config/driftwm/shell ipc call island pin 7"
+"mod+shift+8" = "spawn qs -p @HOME@/.config/driftwm/shell ipc call island pin 8"
+"mod+shift+9" = "spawn qs -p @HOME@/.config/driftwm/shell ipc call island pin 9"
+
 
 # Window rules pick where and how big an app opens. Example:
 # [[window_rules]]
 # app_id = "firefox"
-# position = [3000, 0]        # spot 2
+# position = [3000, 0]        # canvas point for its middle (Y up)
 # size = [1908, 1030]
 
 [mouse.on-window]

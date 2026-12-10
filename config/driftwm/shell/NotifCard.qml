@@ -14,7 +14,7 @@ Rectangle {
         id: ma
         anchors.fill: parent
         hoverEnabled: true
-        onClicked: Notifs.open(nc.n)
+        onClicked: { Notifs.open(nc.n); Ui.panel = "" }
     }
     Avatar { id: av; x: 10; y: 9; label: nc.n ? nc.n.appName : "" }
     Column {

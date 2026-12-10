@@ -2,169 +2,391 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Hyprland
 
-// Reads driftwm's camera and windows to know which spot (bookmark) you are on
+// Numbers for your apps, like a taskbar: Super+1 to 9 goes to that app wherever its window is
+// on the canvas, and centres it. Every open app gets the lowest free number while it runs;
+// Super+Shift+number pins the app you're in to that number for good (pins.json), and then
+// Super+number opens it when it isn't running.
+// Also follows driftwm's camera and zoom, for the zoom-out labels and Super+Tab.
+// On Hyprland (Settings → Windows) the windows come from hyprctl instead, put in the same
+// shape (centre, Y up) with the "camera" on the middle of the screen, so Alt+Tab, the
+// launcher and the screenshot tool work the same; zoom and the overview don't apply there.
 Singleton {
     id: root
-    property var bookmarks: ({})
-    property string current: ""
+    property string current: ""        // the number of the app you're in
     property bool fullscreen: false    // a game or video is fullscreen
-    property var used: []
-    property string _wkey: ""
+    // where the view is: the canvas point at the middle of the screen (Y up), and the zoom
+    property real camX: 0
+    property real camY: 0
+    property real zoom: 1
     property var _wins: []
+    property string _wkey: ""
 
-    readonly property var shown: {
-        const out = []
-        for (const k of Object.keys(bookmarks).sort())
-            if (used.indexOf(k) >= 0 || k === current) out.push(k)
-        return out.length ? out : ["1"]
+    // app_id -> number: pinned ones (kept) and the ones open apps borrow while they run
+    readonly property var pins: home.pins || {}
+    property var _auto: ({})
+    property var nums: ({})
+    function numOf(w) { return w ? (nums[w.app_id] || "") : "" }
+    function appAt(n) { return Object.keys(nums).find(a => nums[a] === n) || "" }
+    function winsOf(app) { return _wins.filter(w => !w.is_widget && w.app_id === app).sort((a, b) => a.id - b.id) }
+
+    // a short message in the dock (pinned, nothing here, opening…)
+    property var note: null
+    signal said()
+    function say(n, app, text) { note = { n: n, app: app ? pretty(app) : "", text: text }; said() }
+
+    function renumber() {
+        const p = pins
+        const open = []
+        for (const w of _wins.slice().sort((a, b) => a.id - b.id))
+            if (!w.is_widget && w.app_id && !open.includes(w.app_id)) open.push(w.app_id)
+        const auto = {}
+        const taken = Object.values(p)
+        // an app keeps the number it had while it stays open
+        for (const a of open)
+            if (!p[a] && _auto[a] && !taken.includes(_auto[a])) { auto[a] = _auto[a]; taken.push(_auto[a]) }
+        for (const a of open) {
+            if (p[a] || auto[a]) continue
+            for (let i = 1; i <= 9; i++) if (!taken.includes(String(i))) { auto[a] = String(i); taken.push(String(i)); break }
+        }
+        _auto = auto
+        const n = Object.assign({}, auto, p)
+        if (JSON.stringify(n) !== JSON.stringify(nums)) nums = n
+        const f = _wins.find(w => w.id === _focus)
+        const c = f ? numOf(f) : ""
+        if (c !== current) current = c
     }
 
-    function near(p, b, dx, dy) { return Math.abs(p[0] - b[0]) < dx && Math.abs(p[1] - b[1]) < dy }
+    // Super+Tab: zoom out to see everything, then click a window or press Super+Tab again
+    property bool overview: false
+    property var _ov: null             // where you were: { x, y, focus }
+    property bool _ovOut: false        // the zoom-out has started
+    property int _ovFull: -1           // the fullscreen window you zoomed out from
+
+    function toggleOverview() {
+        if (Ui.hypr) return
+        if (overview && _ov) {
+            const o = _ov
+            overview = false
+            // back to a game that was fullscreen: fullscreen again instead of the old camera
+            const refull = o.focus >= 0 && o.focus === _ovFull
+            _ovFull = -1
+            Quickshell.execDetached(["sh", "-c",
+                'driftwm msg zoom 1 >/dev/null 2>&1; [ "$1" -ge 0 ] && driftwm msg focus --id "$1" >/dev/null 2>&1\n' +
+                'if [ "$4" = 1 ]; then driftwm msg action toggle-fullscreen; else driftwm msg camera "$2" "$3"; fi >/dev/null 2>&1; exit 0',
+                "sh", String(o.focus), String(o.x), String(o.y), refull ? "1" : "0"])
+        } else if (zoom < 0.9) {
+            Quickshell.execDetached(["driftwm", "msg", "zoom", "1"])
+        } else {
+            _ov = { x: camX, y: camY, focus: _focus }
+            _ovFull = _full.includes(_focus) ? _focus : -1
+            _ovOut = false
+            _ovPick = null
+            overview = true
+            Quickshell.execDetached(["driftwm", "msg", "action", "zoom-to-fit"])
+        }
+    }
 
     function parse(line) {
         let s
         try { const j = JSON.parse(line); s = (j.Ok || j).State } catch (e) { return }
         if (!s) return
-        let cur = ""
-        for (const k in bookmarks) if (near(s.camera, bookmarks[k], 900, 500)) { cur = k; break }
-        if (cur !== current) current = cur
-        _full = (s.fullscreen || []).map(x => typeof x === "object" ? x.id : x)
+        if (s.camera[0] !== camX || s.camera[1] !== camY) { camX = s.camera[0]; camY = s.camera[1] }
+        if (s.zoom !== zoom) zoom = s.zoom
+        const full = (s.fullscreen || []).map(x => typeof x === "object" ? x.id : x)
+        // driftwm leaves a fullscreen window out of `windows` (and so out of focus): put it back,
+        // where it last was, so Alt+Tab, numbers and the overview still know it
+        const fsWins = (s.fullscreen || []).filter(x => typeof x === "object" && !s.windows.some(w => w.id === x.id)).map(x => {
+            const old = _wins.find(w => w.id === x.id)
+            return { id: x.id, app_id: x.app_id || "", title: x.title || "", pid: x.pid, is_focused: false, is_widget: false,
+                     suspended: false, mode: "Fullscreen", position: old ? old.position : [0, 0], size: old ? old.size : [0, 0] }
+        })
+        let f = s.windows.find(w => w.is_focused)
+        if (!f && fsWins.length) { f = fsWins[0]; f.is_focused = true }
+        const windows = s.windows.concat(fsWins)
+        const fid = f ? f.id : -1
+        // driftwm drops a fullscreen game out of fullscreen when another window takes focus
+        // (Alt+Tab, Super+N, a notification). Remember it, and put it back when you return.
+        const now = Date.now()
+        for (const id of _full) if (!full.includes(id) && id !== _ovFull) _left[id] = now
+        for (const k of Object.keys(_left)) {
+            if (now - _left[k] > 1000) delete _left[k]                        // you left fullscreen yourself
+            else if (fid !== +k) { markFull(+k, windows); delete _left[k] }   // another window took over
+        }
+        _full = full
+        if (fid >= 0 && !overview && !full.includes(fid) && takeFull(f))
+            Quickshell.execDetached(["driftwm", "msg", "action", "toggle-fullscreen"])
         const fs = _full.length > 0
         if (fs !== fullscreen) fullscreen = fs
-        const f = s.windows.find(w => w.is_focused)
-        _focus = f ? f.id : -1
-        if (f) { const k = spotOf(f); if (k) _lastAt[k] = f.id }
+        _focus = fid
+        if (f && _mru[0] !== f.id) _mru = [f.id].concat(_mru.filter(i => i !== f.id))
+        if (overview) {
+            // Zoomed out, driftwm focuses a window as soon as you press on it: a drag then moves
+            // it, a click flies to it on release. So only note the press here and wait for the
+            // zoom to come back.
+            if (zoom < 0.9) _ovOut = true
+            if (_ovOut && f && _ov && f.id !== _ov.focus && (!_ovPick || _ovPick.id !== f.id))
+                _ovPick = { id: f.id, at: f.position.join(",") }
+            if (_ovOut && zoom >= 0.9) {
+                overview = false
+                if (_ovFull >= 0 && fid === _ovFull)                           // back on the game: fullscreen again
+                    Quickshell.execDetached(["driftwm", "msg", "action", "toggle-fullscreen"])
+                else {
+                    if (_ovFull >= 0) markFull(_ovFull, windows)              // went elsewhere: later
+                    // a click (not a drag) on a window: centre it under the dock
+                    if (f && _ovPick && _ovPick.id === f.id && _ovPick.at === f.position.join(",")) centre(f)
+                }
+                _ovFull = -1
+                _ovPick = null
+            }
+        }
         // ids and titles too, so the launcher's window list stays current
-        const key = s.windows.map(w => w.id + "@" + w.position.join(",") + "@" + w.title + "@" + w.suspended).join(";")
-        if (key !== _wkey) { _wkey = key; _wins = s.windows; recount(); placeNew() }
+        const key = windows.map(w => w.id + "@" + w.app_id + "@" + w.position.join(",") + "@" + w.size.join(",") + "@" + w.title + "@" + w.suspended).join(";")
+        if (key !== _wkey) { _wkey = key; _wins = windows }
+        renumber()
+        // new windows: checked a moment later, once they have their real size and spot
+        if (_known === null) _known = {}
+        else for (const w of windows) if (!(w.id in _known) && !w.suspended && !w.is_widget) _newQ.push(w.id)
+        for (const w of windows) _known[w.id] = true
+        if (_newQ.length) placeTimer.restart()
     }
 
-    // ---------- one app per spot, like workspaces ----------
+    // ---- a new app never opens on top of another one ----
+    // driftwm docks a new window beside the one you're in, but when no window is mostly on
+    // screen (zoomed in on part of one, or you clicked empty canvas) it opens dead centre,
+    // over whatever is there. Then move it into the nearest free space and fly to it.
+    property var _known: null        // ids seen so far (null until the first update)
+    property var _newQ: []
+    readonly property real _started: Date.now()
+    Timer { id: placeTimer; interval: 450; onTriggered: { const q = root._newQ; root._newQ = []; for (const id of q) root.unstack(id) } }
+
+    function _rect(w) {
+        return { l: w.position[0] - w.size[0] / 2, r: w.position[0] + w.size[0] / 2,
+                 b: w.position[1] - w.size[1] / 2, t: w.position[1] + w.size[1] / 2 }
+    }
+    function _hit(a, b, g) { return a.l < b.r + g && a.r > b.l - g && a.b < b.t + g && a.t > b.b - g }
+    function unstack(id) {
+        const w = _wins.find(x => x.id === id)
+        // not at login (restored apps go back to their own spots), not over a fullscreen game
+        if (!w || w.suspended || w.is_widget || _full.length || overview || Date.now() - _started < 20000) return
+        if (w.size[0] < 200 || w.size[1] < 150) return
+        const area = w.size[0] * w.size[1]
+        const others = _wins.filter(o => o.id !== w.id && !o.is_widget && !(o.suspended && o.app_id === w.app_id))
+        const me = _rect(w)
+        // a dialog sitting on its own app's window is meant to be there
+        const blocked = others.some(o => _hit(me, _rect(o), 0) && !(o.pid === w.pid && area < 0.7 * o.size[0] * o.size[1]))
+        if (!blocked) return
+        const g = 8, W = w.size[0], H = w.size[1]
+        const spots = []
+        for (const o of others) {
+            const r = _rect(o)
+            spots.push([r.r + g + W / 2, r.t - H / 2], [r.l - g - W / 2, r.t - H / 2],     // right, left (tops lined up)
+                       [r.l + W / 2, r.t + g + H / 2], [r.l + W / 2, r.b - g - H / 2])     // above, below (left edges lined up)
+        }
+        const free = c => {
+            const m = { l: c[0] - W / 2, r: c[0] + W / 2, b: c[1] - H / 2, t: c[1] + H / 2 }
+            return !others.some(o => _hit(m, _rect(o), g - 1))
+        }
+        const d = c => (c[0] - w.position[0]) ** 2 + (c[1] - w.position[1]) ** 2
+        const best = spots.filter(free).sort((a, b) => d(a) - d(b))[0]
+        if (!best) return
+        const x = Math.round(best[0]), y = Math.round(best[1])
+        Quickshell.execDetached(["sh", "-c",
+            'driftwm msg move --id "$1" "$2" "$3" >/dev/null 2>&1; driftwm msg camera "$2" "$4" >/dev/null 2>&1; exit 0',
+            "sh", String(id), String(x), String(y), String(y + lift)])
+    }
+
     property int _focus: -1
     property var _full: []           // ids of fullscreen windows
-    property var _lastAt: ({})       // spot -> the window you used there last
-    property var _wasFull: ({})      // windows that were fullscreen when you left them
-    property var _known: null        // window ids already seen (null until the first update)
+    // windows that were fullscreen when you left them: { id: app_id }, kept in a file so a
+    // shell reload doesn't forget them (the app_id guards against reused ids next session)
+    function markFull(id, ws) {
+        const w = ws.find(w => w.id === id)
+        const m = Object.assign({}, mem.wasFull); m[id] = w ? w.app_id : ""
+        mem.wasFull = m
+    }
+    function isWasFull(w) { return !!w && (String(w.id) in mem.wasFull) && (mem.wasFull[w.id] === "" || mem.wasFull[w.id] === w.app_id) }
+    function takeFull(w) {
+        if (!w || !(String(w.id) in mem.wasFull)) return false
+        const ok = isWasFull(w)
+        const m = Object.assign({}, mem.wasFull); delete m[w.id]
+        mem.wasFull = m
+        return ok
+    }
+    property var _left: ({})         // id -> when it just left fullscreen (why: decided on the next update)
+    property var _ovPick: null       // zoomed out: the window you pressed on, and where it was
+    property var _mru: []            // window ids, most recently used first
+
+    // open windows, most recently used first (for Alt+Tab)
+    function recent() {
+        const live = _wins.filter(w => !w.is_widget)
+        const seen = _mru.map(id => live.find(w => w.id === id)).filter(w => w)
+        return seen.concat(live.filter(w => !_mru.includes(w.id)))
+    }
     // a window's centre sits this far below the camera when it's centred under the dock
     readonly property int lift: Math.round(Theme.barHeight / 2)
 
-    function spotOf(w) {
-        for (const k in bookmarks) if (near(w.position, bookmarks[k], 1400, 800)) return k
-        return ""
-    }
-    function winsAt(k) { return _wins.filter(w => !w.is_widget && spotOf(w) === k).sort((a, b) => a.id - b.id) }
-
-    // Super+number: fly to the app at that spot and centre it under the dock. Pressing it again
-    // while you're there switches between the apps sharing the spot. An empty spot just goes there.
-    function go(k) {
-        const here = winsAt(k)
-        if (_focus >= 0 && _full.includes(_focus)) _wasFull[_focus] = true
-        if (!here.length) { Quickshell.execDetached([Quickshell.shellDir + "/bin/go-to-spot.sh", k]); return }
-        const i = here.findIndex(w => w.id === _focus)
+    // Super+number: go to that app and centre it. Again: its next window. Pinned but not
+    // running: open it.
+    function go(n) {
+        const app = appAt(n)
+        if (!app) { say(n, "", "Nothing on " + n + " yet. Super+Shift+" + n + " pins the app you're in."); return }
+        const ws = winsOf(app)
+        if (!ws.length) {
+            say(n, app, Launcher.openApp(app) ? "Opening…" : "Can't find this app to open it")
+            return
+        }
+        const i = ws.findIndex(w => w.id === _focus)
         let t
-        if (i >= 0) t = here.length > 1 && current === k ? here[(i + 1) % here.length] : here[i]
-        else t = here.find(w => w.id === _lastAt[k]) || here[0]
+        if (i >= 0) t = ws[(i + 1) % ws.length]
+        else t = _mru.map(id => ws.find(w => w.id === id)).find(w => w) || ws[0]
         show(t)
     }
     function show(w) {
-        const full = _full.includes(w.id)
-        const refull = !full && !!_wasFull[w.id]
-        delete _wasFull[w.id]
+        if (Ui.hypr) {                      // Hyprland goes to the window's workspace itself
+            Hyprland.dispatch('hl.dsp.focus({ window = "address:' + w.address + '" })')
+            return
+        }
+        // a fullscreen window (or one about to be again, see parse) needs no camera: a camera
+        // move would take it out of fullscreen
+        if (overview) {                     // left the overview some other way
+            overview = false
+            if (_ovFull >= 0 && _ovFull !== w.id) markFull(_ovFull, _wins)
+            else if (_ovFull === w.id) markFull(w.id, _wins)
+            _ovFull = -1
+        }
+        const full = _full.includes(w.id) || isWasFull(w)
         Quickshell.execDetached(["sh", "-c",
             'driftwm msg zoom 1 >/dev/null 2>&1\n' +
             '[ "$4" = 1 ] && driftwm msg relaunch --id "$1" >/dev/null 2>&1\n' +
             'driftwm msg focus --id "$1" >/dev/null 2>&1\n' +
             '[ "$5" = 1 ] || driftwm msg camera "$2" "$3" >/dev/null 2>&1\n' +
-            '[ "$6" = 1 ] && driftwm msg action toggle-fullscreen >/dev/null 2>&1\n' +
             'exit 0',
             "sh", String(w.id), String(w.position[0]), String(w.position[1] + lift),
-            w.suspended ? "1" : "0", full ? "1" : "0", refull ? "1" : "0"])
+            w.suspended ? "1" : "0", full ? "1" : "0"])
+    }
+    // centre a window under the dock, without touching zoom or focus
+    function centre(w) {
+        if (Ui.hypr || _full.includes(w.id)) return
+        Quickshell.execDetached(["driftwm", "msg", "camera", String(w.position[0]), String(w.position[1] + lift)])
+    }
+    // a notification was clicked: go to the app that sent it
+    function focusApp(names) {
+        const keys = names.filter(s => s).map(s => String(s).toLowerCase())
+        const byName = Object.keys(root.names).filter(id => keys.includes(root.names[id].toLowerCase()))
+        const ids = keys.concat(byName.map(s => s.toLowerCase()))
+        if (!ids.length) return false
+        const ws = recent()
+        const id = w => (w.app_id || "").toLowerCase()
+        const w = ws.find(w => ids.includes(id(w)))
+               || ws.find(w => id(w) !== "" && ids.some(k => k.length > 2 && (id(w).includes(k) || k.includes(id(w)))))
+        if (!w) return false
+        show(w)
+        return true
     }
 
-    // Super+Shift+number: put the focused window in the middle of that spot, and remember it,
-    // so the app opens there from now on.
-    function send(k) {
-        const b = bookmarks[k]
-        const w = _wins.find(x => x.id === _focus)
-        if (!b || !w || _full.includes(w.id)) return
-        Quickshell.execDetached(["driftwm", "msg", "move", "--id", String(w.id), String(b[0]), String(b[1] - lift)])
-        const h = Object.assign({}, home.homes || {})
-        h[w.app_id] = k
-        home.homes = h
-    }
-
-    // a new window of an app that has a spot goes there; if it's the one you just opened, follow it
-    function placeNew() {
-        // id and app name: a window can show up for a moment before it has its app name
-        const ids = _wins.map(w => w.id + ":" + w.app_id)
-        if (_known === null) { _known = ids; return }
-        const homes = home.homes || {}
-        for (const w of _wins) {
-            if (_known.includes(w.id + ":" + w.app_id) || w.is_widget || w.suspended || _full.includes(w.id)) continue
-            const k = homes[w.app_id], b = k ? bookmarks[k] : null
-            if (!b || spotOf(w) === k) continue
-            const y = b[1] - lift
-            // wait for driftwm to place it first (it would move it back), then follow it if it has focus
-            Quickshell.execDetached(["sh", "-c",
-                'for i in 1 2 3; do sleep 0.25; driftwm msg move --id "$1" "$2" "$3" >/dev/null 2>&1; done\n' +
-                'f=$(driftwm msg --json focus 2>/dev/null | grep -o \'"id": *[0-9]*\' | grep -o \'[0-9]*$\')\n' +
-                '[ "$f" = "$1" ] && driftwm msg zoom 1 >/dev/null 2>&1 && driftwm msg camera "$2" "$4" >/dev/null 2>&1\n' +
-                'exit 0',
-                "sh", String(w.id), String(b[0]), String(y), String(y + lift)])
+    // Super+Shift+number: pin the app you're in to that number (again: unpin it)
+    function pin(n) {
+        const f = _wins.find(w => w.id === _focus)
+        if (!f || f.is_widget) return
+        const p = Object.assign({}, pins)
+        if (p[f.app_id] === n) {
+            delete p[f.app_id]
+            home.pins = p
+            renumber()
+            say(n, f.app_id, "Unpinned")
+            return
         }
-        _known = ids
+        for (const a of Object.keys(p)) if (p[a] === n) delete p[a]
+        p[f.app_id] = n
+        home.pins = p
+        renumber()
+        say(n, f.app_id, "Pinned to " + n)
     }
 
     FileView {
-        path: Quickshell.shellDir + "/homes.json"
+        path: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/driftwm-shell-fullscreen.json"
+        onAdapterUpdated: writeAdapter()
+        onLoadFailed: err => { if (err === FileViewError.FileNotFound) writeAdapter() }
+        JsonAdapter {
+            id: mem
+            property var wasFull: ({})
+        }
+    }
+
+    FileView {
+        path: Quickshell.shellDir + "/pins.json"
         watchChanges: true
         onFileChanged: reload()
         onAdapterUpdated: writeAdapter()
         onLoadFailed: err => { if (err === FileViewError.FileNotFound) writeAdapter() }
+        onLoaded: root.renumber()
         JsonAdapter {
             id: home
-            property var homes: ({})    // app_id -> spot
+            property var pins: ({})    // app_id -> "1".."9"
         }
     }
-    function recount() {
-        const u = []
-        for (const k in bookmarks)
-            if (_wins.some(w => near(w.position, bookmarks[k], 1400, 800))) u.push(k)
-        used = u
-    }
+
     readonly property var names: ({ "zen": "Zen", "vesktop": "Discord", "org.vinegarhq.Sober": "Roblox", "com.anthropic.Claude": "Claude",
                                     "kitty": "Kitty", "steam": "Steam", "vex": "Vex" })
     function pretty(id) { return names[id] || (id.split(".").pop().charAt(0).toUpperCase() + id.split(".").pop().slice(1)) }
-    // the window sitting at a spot: { app, title }
-    function at(k) {
-        const b = bookmarks[k]; if (!b) return null
-        let best = null, bd = 1e9
-        for (const w of _wins) {
-            const d = Math.abs(w.position[0] - b[0]) + Math.abs(w.position[1] - b[1])
-            if (d < bd && near(w.position, b, 1400, 800)) { bd = d; best = w }
-        }
-        return best ? { app: pretty(best.app_id), title: best.title } : null
-    }
 
     Process {
         id: sub
-        running: true
+        running: !Ui.hypr
         command: ["driftwm", "msg", "--json", "subscribe"]
         stdout: SplitParser { onRead: line => root.parse(line) }
-        onExited: again.start()
+        onExited: if (!Ui.hypr) again.start()
     }
     Timer { id: again; interval: 3000; onTriggered: sub.running = true }
 
-    Process {
-        id: bm
-        running: true
-        command: ["driftwm", "msg", "--json", "bookmark"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try { const j = JSON.parse(text); root.bookmarks = (j.Ok || j).Bookmarks; root.recount() } catch (e) {}
-            }
-        }
+    // ---- Hyprland ----
+    property var workspaces: []       // workspaces with windows on them, and the one you're on
+    property int activeWs: 0
+    function workspace(n) { Hyprland.dispatch("hl.dsp.focus({ workspace = " + Number(n) + " })") }
+    // any event (a window opened, closed, moved, got focus, a workspace changed): read the
+    // windows again, a moment later so a burst of events is one read
+    Connections {
+        target: Ui.hypr ? Hyprland : null
+        function onRawEvent(e) { if (!hyprRead.running) hyprT.restart() }
     }
-    Timer { interval: 30000; running: true; repeat: true; onTriggered: bm.running = true }
+    Timer { id: hyprT; interval: 60; onTriggered: hyprRead.running = true }
+    Process {
+        id: hyprRead
+        running: Ui.hypr
+        command: ["sh", "-c", 'printf \'{"c":\'; hyprctl -j clients; printf \',"m":\'; hyprctl -j monitors; printf "}"']
+        stdout: StdioCollector { onStreamFinished: root.takeHypr(text) }
+    }
+    function takeHypr(text) {
+        let j
+        try { j = JSON.parse(text) } catch (e) { return }
+        const mon = (j.m || []).find(m => m.focused) || (j.m || [])[0]
+        if (!mon) return
+        // the "camera" sits on the middle of the focused screen; Y goes up, like driftwm's canvas
+        const cx = mon.x + mon.width / 2, cy = -(mon.y + mon.height / 2)
+        if (cx !== camX || cy !== camY) { camX = cx; camY = cy }
+        if (zoom !== 1) zoom = 1
+        const shown = (j.m || []).map(m => m.activeWorkspace ? m.activeWorkspace.id : 0)
+        const aw = mon.activeWorkspace ? mon.activeWorkspace.id : 0
+        const used = [...new Set((j.c || []).map(c => c.workspace ? c.workspace.id : 0).concat([aw]))].filter(k => k > 0).sort((a, b) => a - b)
+        if (aw !== activeWs) activeWs = aw
+        if (used.join() !== workspaces.join()) workspaces = used
+        const windows = (j.c || []).filter(c => c.mapped !== false && !c.hidden && (c.class || c.initialClass))
+            .sort((a, b) => a.focusHistoryID - b.focusHistoryID)
+            .map(c => ({ id: parseInt(c.address, 16), address: c.address, app_id: c.class || c.initialClass,
+                         title: c.title || "", pid: c.pid, is_focused: c.focusHistoryID === 0, is_widget: false,
+                         suspended: false, mode: c.fullscreen ? "Fullscreen" : c.floating ? "Floating" : "Normal",
+                         workspace: c.workspace ? c.workspace.id : 0,
+                         onScreen: !!c.workspace && shown.includes(c.workspace.id),
+                         position: [c.at[0] + c.size[0] / 2, -(c.at[1] + c.size[1] / 2)], size: c.size }))
+        const f = windows.find(w => w.is_focused)
+        const fs = !!f && f.mode === "Fullscreen"
+        if (fs !== fullscreen) fullscreen = fs
+        _focus = f ? f.id : -1
+        _mru = windows.map(w => w.id)                 // Hyprland keeps the order for us
+        const key = windows.map(w => w.id + "@" + w.app_id + "@" + w.position.join(",") + "@" + w.size.join(",") + "@" + w.title + "@" + w.workspace).join(";")
+        if (key !== _wkey) { _wkey = key; _wins = windows }
+        renumber()
+    }
 }

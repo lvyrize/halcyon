@@ -8,7 +8,7 @@ import Quickshell.Services.Mpris
 import Quickshell.Services.SystemTray
 
 // A dock-style island hanging from the top edge (like serpantinum's dock):
-// spots | time or music | status, with panels and toasts dropping down under it.
+// apps | time or music | status, with panels and toasts dropping down under it.
 PanelWindow {
     id: win
     required property var modelData
@@ -20,8 +20,8 @@ PanelWindow {
     color: "transparent"
     WlrLayershell.namespace: "drift-shell"
     WlrLayershell.layer: WlrLayer.Top
-    // the launcher and the clipboard take the keyboard right away, so you can type straight in
-    WlrLayershell.keyboardFocus: Ui.panel === "run" || Ui.panel === "clip" ? WlrKeyboardFocus.Exclusive
+    // the clipboard and Alt+Tab take the keyboard right away, so you can type straight in
+    WlrLayershell.keyboardFocus: ["clip", "switch"].includes(Ui.panel) ? WlrKeyboardFocus.Exclusive
                                : Ui.panel !== "" ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
     readonly property int gap: 6
@@ -29,7 +29,12 @@ PanelWindow {
     // ---------- data ----------
     readonly property var sink: Pipewire.defaultAudioSink
     readonly property var source: Pipewire.defaultAudioSource
-    readonly property var streams: Pipewire.nodes.values.filter(n => n.isStream && !n.isSink && n.audio)
+    // apps playing (Quickshell calls a playback stream a sink: it takes the app's sound in)
+    readonly property var streams: Pipewire.nodes.values.filter(n => n.isStream && n.isSink && n.audio)
+    // apps recording: the screen recorder's replay buffer is always there and isn't one
+    readonly property var recorders: Pipewire.nodes.values.filter(n => n.isStream && !n.isSink && n.audio && !/^gsr-/.test(n.name))
+    readonly property var sinks: Pipewire.nodes.values.filter(n => !n.isStream && n.isSink && n.audio)
+    readonly property var sources: Pipewire.nodes.values.filter(n => !n.isStream && !n.isSink && n.audio)
     readonly property var player: Ui.player   // music apps only, see Ui.musicApps
     readonly property real vol: sink && sink.audio ? sink.audio.volume : 0
     readonly property bool muted: sink && sink.audio ? sink.audio.muted : false
@@ -41,15 +46,17 @@ PanelWindow {
     function fmt(s) { s = Math.max(0, Math.floor(s)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0") }
     function appName(n) { const p = n.properties || {}; return p["application.name"] || p["application.process.binary"] || n.description || n.nickname || n.name || "App" }
     // open something through driftwm, so it gets the session's environment rather than the shell's
-    function launch(args) { Quickshell.execDetached(["driftwm", "msg", "action", "exec " + args.map(Launcher.quote).join(" ")]) }
+    function launch(args) { Ui.exec(args.map(Launcher.quote).join(" ")) }
     function osd() {
         if (!armed || Ui.panel === "vol" || island.flash === "toast" || island.flash === "shot") return
         island.flash = "osd"; tt.interval = 1600; tt.restart()
     }
+    // Super+number messages: pinned, nothing on that number, opening…
     function spotFlash() {
-        if (!armed || Ui.panel !== "" || island.flash === "toast" || island.flash === "shot" || Spots.current === "") return
-        island.flash = "spot"; tt.interval = 1700; tt.restart()
+        if (!armed || Ui.panel !== "" || island.flash === "shot" || !Spots.note) return
+        island.flash = "spot"; tt.interval = 2200; tt.restart()
     }
+    Connections { target: Spots; function onSaid() { win.spotFlash() } }
 
     // mic: virtual sources (Easy Effects) have no native controls, use wpctl for those
     readonly property bool micNative: !!(source && source.audio)
@@ -74,7 +81,7 @@ PanelWindow {
     }
     Timer { running: Ui.panel === "vol" && !win.micNative; interval: 2000; repeat: true; triggeredOnStart: true; onTriggered: micGet.running = true }
 
-    PwObjectTracker { objects: [win.sink, win.source].concat(win.streams).filter(o => o) }
+    PwObjectTracker { objects: [win.sink, win.source].concat(win.streams, win.recorders).filter(o => o) }
     SystemClock { id: clock; precision: SystemClock.Seconds }
     Timer { interval: 2500; running: true; onTriggered: win.armed = true }
     Timer { id: tt; onTriggered: island.flash = "" }
@@ -136,14 +143,16 @@ PanelWindow {
         readonly property bool playing: !!(win.player && win.player.isPlaying)
         readonly property string mode: Ui.panel ? Ui.panel
                                      : flash !== "" ? flash
+                                     : Snap.recording ? "rec"
                                      : playing ? (expanded ? "player" : "media") : "idle"
         // what drops down under the strip (nothing for idle / media)
-        readonly property var page: ({ player: pPlayer, osd: pOsd, toast: pToast, spot: pSpot, shot: pShot,
+        readonly property var page: ({ player: pPlayer, osd: pOsd, toast: pToast, spot: pSpot, shot: pShot, rec: pRec,
                                        vol: pVol, sys: pSys, tray: pTray, settings: pSet, cal: pCal, ntf: pNtf,
-                                       run: pRun, clip: pClip })[mode] || null
-        readonly property real want: ({ player: 440, osd: 300, toast: 420, spot: Math.min(420, spotRow.implicitWidth + 30), shot: 420,
+                                       clip: pClip, switch: pSwitch })[mode] || null
+        readonly property real want: ({ player: 440, osd: 300, toast: 420, spot: Math.min(520, spotRow.implicitWidth + 30), shot: 420, rec: 300,
                                         vol: 360, sys: 360, tray: 360, settings: 380, cal: 360, ntf: 380,
-                                        run: 480, clip: 460 })[mode] || 0
+                                        clip: 460,
+                                        switch: Math.max(320, Switcher.list.length * 62 + 40) })[mode] || 0
         readonly property bool big: page !== null
         onPlayingChanged: if (!playing) expanded = false
 
@@ -172,17 +181,34 @@ PanelWindow {
             }
         }
 
+        // a faint edge, so it reads on dark windows too (starts where the flared corners end)
+        Item {
+            y: win.fr; width: parent.width; height: parent.height - win.fr
+            clip: true
+            z: 5
+            Rectangle {
+                y: -win.fr - 2
+                width: parent.width; height: parent.height + win.fr + 2
+                color: "transparent"
+                bottomLeftRadius: island.bottomLeftRadius
+                bottomRightRadius: island.bottomRightRadius
+                border.width: 1
+                border.color: Theme.c(0.09)
+            }
+        }
+
         // clicks on the dropped-down part
         MouseArea {
             anchors.fill: parent
             cursorShape: island.mode === "toast" || island.mode === "osd" || island.mode === "spot" ? Qt.PointingHandCursor : Qt.ArrowCursor
             onClicked: {
                 const m = island.mode
-                if (m === "toast") { island.flash = ""; Ui.toggle("ntf") }
+                if (m === "toast") { island.flash = ""; Notifs.open(island.toast) }
                 else if (m === "osd") Ui.toggle("vol")
                 else if (m === "spot") island.flash = ""
             }
-            onWheel: w => win.nudge(w.angleDelta.y > 0 ? 0.05 : -0.05)
+            // scroll = volume only on the bare dock and the OSD; inside a panel a scroll is a scroll
+            onWheel: w => { if (Ui.panel === "") win.nudge(w.angleDelta.y > 0 ? 0.05 : -0.05) }
         }
 
         // ---------- the strip: apps | the clock (dead centre) | bell ----------
@@ -252,12 +278,61 @@ PanelWindow {
                 // at rest: the time; hovering swaps it for the date
                 Item {
                     id: restRow
-                    implicitWidth: clockFace.width
+                    readonly property real wsW: wsDots.visible ? wsDots.width + 12 : 0
+                    implicitWidth: wsW + clockFace.width + (Shelf.running ? focusChip.width + 10 : 0)
                     implicitHeight: 20
                     anchors.centerIn: parent
                     opacity: mid.cur === restRow ? 1 : 0
                     Behavior on opacity { NumberAnimation { duration: 380; easing.type: Easing.InOutQuad } }
-                    TimeDate { id: clockFace; anchors.centerIn: parent; hover: mma.containsMouse; now: clock.date }
+                    // Hyprland: a dot for each workspace with windows, a short bar for yours
+                    Row {
+                        id: wsDots
+                        visible: Ui.hypr && Spots.workspaces.length > 0
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: 4
+                        Repeater {
+                            model: Spots.workspaces
+                            Item {
+                                id: wd
+                                required property int modelData
+                                readonly property bool here: modelData === Spots.activeWs
+                                width: here ? 16 : 6; height: 14
+                                Behavior on width { NumberAnimation { duration: 320; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curve } }
+                                Rectangle {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: parent.width; height: 6; radius: 3
+                                    color: wd.here ? Theme.cream : wdMa.containsMouse ? Theme.c(0.6) : Theme.c(0.3)
+                                    Behavior on color { ColorAnimation { duration: 200 } }
+                                }
+                                MouseArea { id: wdMa; anchors.fill: parent; anchors.margins: -2; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Spots.workspace(wd.modelData) }
+                            }
+                        }
+                    }
+                    TimeDate { id: clockFace; x: restRow.wsW; anchors.verticalCenter: parent.verticalCenter; hover: mma.containsMouse; now: clock.date }
+                    // the shelf's focus timer, while it runs
+                    Rectangle {
+                        id: focusChip
+                        x: restRow.wsW + clockFace.width + 10
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: Shelf.running
+                        width: chipRow.implicitWidth + 16; height: 20; radius: 10
+                        color: chipMa.containsMouse ? Theme.c(0.16) : Theme.c(0.09)
+                        Row {
+                            id: chipRow
+                            anchors.centerIn: parent
+                            spacing: 5
+                            Icon { name: "timer"; size: 11; anchors.verticalCenter: parent.verticalCenter }
+                            Text {
+                                text: Shelf.clock
+                                color: Theme.cream
+                                font.family: Theme.font; font.pixelSize: 12; font.weight: Font.DemiBold
+                                font.features: { "tnum": 1 }
+                                renderType: Text.QtRendering
+                                anchors.verticalCenter: parent.verticalCenter
+                            }
+                        }
+                        MouseArea { id: chipMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { Shelf.tab = 2; Shelf.open = true } }
+                    }
                 }
 
                 // playing: cover · 15:55 · wave (time stays centred)
@@ -419,10 +494,10 @@ PanelWindow {
             }
         }
 
-        // --- switched spot ---
+        // --- Super+number messages ---
         Page {
             id: pSpot
-            readonly property var w: Spots.at(Spots.current)
+            readonly property var n: Spots.note || ({ n: "", app: "", text: "" })
             shown: island.mode === "spot"
             width: island.width; pad: 0
             y: win.dockH
@@ -436,10 +511,10 @@ PanelWindow {
                     Rectangle {
                         width: 22; height: 22; radius: 11; color: Theme.cream
                         anchors.verticalCenter: parent.verticalCenter
-                        Text { anchors.centerIn: parent; text: Spots.current; color: Theme.ink; font.family: Theme.font; font.pixelSize: 12; font.weight: Font.Bold; renderType: Text.QtRendering }
+                        Text { anchors.centerIn: parent; text: pSpot.n.n; color: Theme.ink; font.family: Theme.font; font.pixelSize: 12; font.weight: Font.Bold; renderType: Text.QtRendering }
                     }
-                    T { bold: true; text: pSpot.w ? pSpot.w.app : "Empty spot"; anchors.verticalCenter: parent.verticalCenter }
-                    T { dim: true; visible: !!pSpot.w; text: pSpot.w ? pSpot.w.title : ""; width: Math.min(implicitWidth, 220); anchors.verticalCenter: parent.verticalCenter }
+                    T { bold: true; visible: pSpot.n.app !== ""; text: pSpot.n.app; anchors.verticalCenter: parent.verticalCenter }
+                    T { dim: pSpot.n.app !== ""; text: pSpot.n.text; width: Math.min(implicitWidth, 380); anchors.verticalCenter: parent.verticalCenter }
                 }
             }
         }
@@ -492,41 +567,50 @@ PanelWindow {
                     spacing: 6
                     Header {
                         title: "Sound"
+                        sub: win.streams.length ? win.streams.length + (win.streams.length === 1 ? " app" : " apps") : ""
                         IconBtn { icon: "volume-x"; on: win.muted; onClicked: if (win.sink) win.sink.audio.muted = !win.muted }
-                        IconBtn { icon: "sliders-horizontal"; onClicked: { Ui.panel = ""; Quickshell.execDetached(["pavucontrol"]) } }
                     }
                     Item { width: 1; height: 4 }
-                    Card {
-                        T { dim: true; small: true; width: parent.width; text: "Output · " + (win.sink ? win.sink.description || win.sink.name : "None") }
-                        SliderRow { icon: win.muted ? "volume-x" : "volume-2"; value: win.muted ? 0 : win.vol; onMoved: v => win.setVol(v) }
+                    SoundDev {
+                        kind: "Output"
+                        node: win.sink
+                        nodes: win.sinks
+                        value: win.vol
+                        muted: win.muted
+                        icon: win.vol < 0.34 ? "volume-1" : "volume-2"
+                        onMoved: v => win.setVol(v)
+                        onMuteToggled: if (win.sink) win.sink.audio.muted = !win.muted
+                        onPicked: n => Pipewire.preferredDefaultAudioSink = n
+                    }
+                    SoundDev {
+                        kind: "Input"
+                        node: win.source
+                        nodes: win.sources
+                        value: win.micVol
+                        muted: win.micMuted
+                        icon: "mic"
+                        mutedIcon: "mic-off"
+                        onMoved: v => win.setMic(v)
+                        onMuteToggled: {
+                            if (win.micNative) win.source.audio.muted = !win.micMuted
+                            else { win.micPolledMuted = !win.micPolledMuted; Quickshell.execDetached(["wpctl", "set-mute", "@DEFAULT_AUDIO_SOURCE@", "toggle"]) }
+                        }
+                        onPicked: n => Pipewire.preferredDefaultAudioSource = n
                     }
                     Card {
-                        T { dim: true; small: true; width: parent.width; text: "Input · " + (win.source ? win.source.description || win.source.name : "None") }
-                        SliderRow {
-                            icon: win.micMuted ? "mic-off" : "mic"
-                            value: win.micMuted ? 0 : win.micVol
-                            onMoved: v => win.setMic(v)
+                        T { dim: true; small: true; text: "Apps" }
+                        T { visible: win.streams.length === 0; dim: true; text: "Nothing is playing" }
+                        Repeater {
+                            model: win.streams
+                            SoundApp { devices: win.sinks }
                         }
                     }
                     Card {
-                        T { visible: win.streams.length === 0; dim: true; text: "No apps playing" }
+                        visible: win.recorders.length > 0
+                        T { dim: true; small: true; text: "Using the mic" }
                         Repeater {
-                            model: win.streams.slice(0, 4)
-                            Item {
-                                id: ar
-                                required property var modelData
-                                width: parent.width
-                                height: 22
-                                Avatar { square: true; size: 20; label: win.appName(ar.modelData); anchors.verticalCenter: parent.verticalCenter }
-                                T { x: 28; width: 66; text: win.appName(ar.modelData); anchors.verticalCenter: parent.verticalCenter }
-                                Slide {
-                                    x: 100
-                                    width: parent.width - 100
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    value: ar.modelData.audio ? ar.modelData.audio.volume : 0
-                                    onMoved: v => { if (ar.modelData.audio) ar.modelData.audio.volume = v }
-                                }
-                            }
+                            model: win.recorders
+                            SoundApp { }
                         }
                     }
                 }
@@ -554,19 +638,18 @@ PanelWindow {
                         StatCard { width: (parent.width - 6) / 2; icon: "hard-drive"; label: "Disk"; value: Math.round(Sys.diskUsed / 1048576); unit: "/ " + Math.round(Sys.diskTotal / 1048576) + " G"; frac: Sys.diskUsed / Sys.diskTotal }
                     }
                     BtCard {}
-                    Item { width: 1; height: 2 }
-                    PowerRow {}
                 }
             }
         }
 
-        // --- launcher (Super+R) ---
+
+        // --- Alt+Tab ---
         Page {
-            id: pRun
-            shown: island.mode === "run"
+            id: pSwitch
+            shown: island.mode === "switch"
             width: island.width
             y: win.dockH
-            body: Component { RunPage {} }
+            body: Component { SwitchPage {} }
         }
 
         // --- clipboard history (Super+V) ---
@@ -578,7 +661,40 @@ PanelWindow {
             body: Component { ClipPage {} }
         }
 
-        // --- a screenshot was taken ---
+        // --- recording the screen: time, and Stop ---
+        Page {
+            id: pRec
+            shown: island.mode === "rec"
+            width: island.width; pad: 0
+            y: win.dockH
+            Item {
+                width: parent.width; height: 44
+                property real secs: 0
+                Timer { running: Snap.recording; interval: 250; repeat: true; triggeredOnStart: true
+                        onTriggered: parent.secs = (Date.now() - Snap.recStart) / 1000 }
+                Rectangle {
+                    id: recDot
+                    x: 16; width: 10; height: 10; radius: 5
+                    anchors.verticalCenter: parent.verticalCenter
+                    color: "#e5484d"
+                    SequentialAnimation on opacity {
+                        running: Snap.recording; loops: Animation.Infinite
+                        NumberAnimation { to: 0.35; duration: 900; easing.type: Easing.InOutQuad }
+                        NumberAnimation { to: 1; duration: 900; easing.type: Easing.InOutQuad }
+                    }
+                }
+                T { x: 36; anchors.verticalCenter: parent.verticalCenter; bold: true; text: "Recording" }
+                T { x: 120; anchors.verticalCenter: parent.verticalCenter; dim: true; font.features: { "tnum": 1 }; text: win.fmt(parent.secs) }
+                SidePill {
+                    anchors.right: parent.right; anchors.rightMargin: 8
+                    anchors.verticalCenter: parent.verticalCenter
+                    icon: "square"; text: "Stop"
+                    onClicked: Snap.stop()
+                }
+            }
+        }
+
+        // --- a screenshot or recording was taken ---
         Page {
             id: pShot
             shown: island.mode === "shot"
@@ -605,13 +721,19 @@ PanelWindow {
                     Column {
                         width: parent.width
                         spacing: 2
-                        T { bold: true; text: "Screenshot copied" }
+                        T { bold: true; text: island.shot.endsWith(".mp4") ? "Recording saved" : "Screenshot copied" }
                         T { small: true; dim: true; width: parent.width; text: "Saved in " + island.shot.split("/").slice(-3, -1).join("/") }
                     }
                     Row {
                         spacing: 2
                         x: -6
                         SidePill {
+                            visible: island.shot.endsWith(".mp4")
+                            icon: "play"; text: "Play"
+                            onClicked: { island.flash = ""; win.launch(["xdg-open", island.shot]) }
+                        }
+                        SidePill {
+                            visible: !island.shot.endsWith(".mp4")
                             icon: "pencil"; text: "Edit"
                             onClicked: { island.flash = ""; win.launch(["satty", "-f", island.shot, "-o", island.shot, "--copy-command", "wl-copy", "--early-exit"]) }
                         }
@@ -875,7 +997,7 @@ PanelWindow {
                 id: wallGet
                 // prints the wallpaper path, then a small 128x72 thumbnail of it (made once per
                 // picture version): loading the full 1920x1080 picture for a 64x36 thumbnail cost ~8 MB
-                command: ["sh", "-c", 'p=$(sed -n "s/^path = \\"\\(.*\\)\\".*# wallpaper$/\\1/p" "$HOME/.config/driftwm/config.toml" | head -1); echo "$p"; [ -f "$p" ] || exit 0; d=$HOME/.cache/driftwm-walls/thumbs; mkdir -p "$d"; t="$d/$(basename "${p%.*}").png"; [ "$t" -nt "$p" ] || magick "${p}[0]" -thumbnail 128x72^ -gravity center -extent 128x72 "$t"; echo "file://$t?$(stat -c %Y "$t")"']
+                command: ["sh", "-c", 'p=$({ head -1 "$HOME/.cache/driftwm-walls/current" 2>/dev/null || sed -n "s/^path = \\"\\(.*\\)\\".*# wallpaper$/\\1/p" "$HOME/.config/driftwm/config.toml"; } | head -1); echo "$p"; [ -f "$p" ] || exit 0; d=$HOME/.cache/driftwm-walls/thumbs; mkdir -p "$d"; t="$d/$(basename "${p%.*}").png"; [ "$t" -nt "$p" ] || magick "${p}[0]" -thumbnail 128x72^ -gravity center -extent 128x72 "$t"; echo "file://$t?$(stat -c %Y "$t")"']
                 stdout: StdioCollector {
                     onStreamFinished: { const l = text.trim().split("\n"); pSet.wall = l[0] || ""; pSet.thumb = l[1] || "" }
                 }
@@ -898,10 +1020,31 @@ PanelWindow {
                 Column {
                     spacing: 6
                     Header {
+                        id: setHead
                         title: "Settings"
+                        property bool power: false
                         IconBtn {
                             icon: "keyboard"; tip: "Welcome guide"
                             onClicked: { Ui.panel = ""; Quickshell.execDetached([Quickshell.shellDir + "/bin/welcome.sh"]) }
+                        }
+                        IconBtn {
+                            icon: "power"; tip: setHead.power ? "Hide" : "Lock, restart, shut down"
+                            on: setHead.power
+                            onClicked: setHead.power = !setHead.power
+                        }
+                    }
+                    // lock, suspend, log out, restart, shut down (the last three ask twice)
+                    Item {
+                        width: parent.width
+                        height: setHead.power ? powerCard.implicitHeight : 0
+                        clip: height < powerCard.implicitHeight   // not once open, so the tooltips show
+                        z: 2
+                        opacity: setHead.power ? 1 : 0
+                        Behavior on height { NumberAnimation { duration: 380; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curve } }
+                        Behavior on opacity { NumberAnimation { duration: 260 } }
+                        Card {
+                            id: powerCard
+                            PowerRow {}
                         }
                     }
 
@@ -936,16 +1079,13 @@ PanelWindow {
                                     opacity: Ui.cfg.theme === sw.modelData[0] ? 1 : swm.containsMouse ? 0.3 : 0
                                     Behavior on opacity { NumberAnimation { duration: 250 } }
                                 }
-                                Rectangle {   // background half
+                                // half text colour, half background (a dot in a ring read as "selected")
+                                Item {
                                     anchors.centerIn: parent
-                                    width: 22; height: 22; radius: 11
-                                    color: sw.modelData[3]
-                                    border.width: 1; border.color: Theme.c(0.18)
-                                    Rectangle {   // foreground dot
-                                        anchors.centerIn: parent
-                                        width: 10; height: 10; radius: 5
-                                        color: sw.modelData[2]
-                                    }
+                                    width: 22; height: 22
+                                    Rectangle { width: 11; height: 22; color: sw.modelData[2]; topLeftRadius: 11; bottomLeftRadius: 11 }
+                                    Rectangle { x: 11; width: 11; height: 22; color: sw.modelData[3]; topRightRadius: 11; bottomRightRadius: 11 }
+                                    Rectangle { anchors.fill: parent; radius: 11; color: "transparent"; border.width: 1; border.color: Theme.c(0.18) }
                                 }
                                 MouseArea { id: swm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Ui.setTheme(sw.modelData[0]) }
                             }
@@ -1015,6 +1155,47 @@ PanelWindow {
                         }
                     }
 
+                    // ---- windows: driftwm's canvas, or Hyprland (switching restarts your apps) ----
+                    Item { width: 1; height: 2 }
+                    Item {
+                        id: wmRow
+                        readonly property string now: Ui.hypr ? "hypr" : "drift"
+                        property string asked: ""          // picked, waiting for Switch
+                        width: parent.width; height: 30
+                        T { x: 2; anchors.verticalCenter: parent.verticalCenter; text: "Windows" }
+                        Seg {
+                            anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+                            options: [["Drift", "drift"], ["Hyprland", "hypr"]]
+                            value: wmRow.asked || wmRow.now
+                            onPicked: v => wmRow.asked = v === wmRow.now ? "" : v
+                        }
+                    }
+                    Item {
+                        visible: wmRow.asked !== ""
+                        width: parent.width; height: 30
+                        T {
+                            x: 2; dim: true; anchors.verticalCenter: parent.verticalCenter
+                            text: Ui.canSwitch ? "Your apps close and reopen" : "Log in with driftwm-dotfiles to switch"
+                        }
+                        Row {
+                            anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: 2
+                            SidePill { text: "Cancel"; onClicked: wmRow.asked = "" }
+                            SidePill {
+                                visible: Ui.canSwitch
+                                text: "Switch"; on: true
+                                onClicked: { Ui.setWm(wmRow.asked); wmRow.asked = "" }
+                            }
+                        }
+                    }
+                    T {
+                        visible: wmRow.asked === ""
+                        x: 2; small: true; dim: true
+                        text: Ui.hypr ? "Workspaces on Super+1–9, windows tile" : "One endless canvas, Super+1–9 apps"
+                    }
+
                     // ---- dock ----
                     Item { width: 1; height: 2 }
                     T { small: true; dim: true; text: "Dock" }
@@ -1036,11 +1217,25 @@ PanelWindow {
                         Seg {
                             anchors.right: parent.right
                             anchors.verticalCenter: parent.verticalCenter
-                            options: [["5 min", 5], ["10 min", 10], ["30 min", 30], ["Never", 0]]
-                            value: Ui.cfg.lockAfter
-                            onPicked: v => Ui.set("lockAfter", v)
+                            options: [["5 min", "5"], ["10 min", "10"], ["30 min", "30"], ["Never", "0"]]
+                            value: String(Ui.cfg.lockAfter)
+                            onPicked: v => Ui.set("lockAfter", Number(v))
                         }
                     }
+                    Item {
+                        visible: !Ui.hypr                  // no zooming out on Hyprland
+                        width: parent.width; height: 30
+                        T { x: 2; anchors.verticalCenter: parent.verticalCenter; text: "Zoom-out labels" }
+                        Seg {
+                            anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+                            options: [["Always", "always"], ["Super+Tab", "tab"], ["Never", "never"]]
+                            value: Ui.cfg.spotLabels
+                            onPicked: v => Ui.set("spotLabels", v)
+                        }
+                    }
+                    Toggle { text: "Shelf on the screen edges (Super+D)"; on: Ui.cfg.shelf; onToggled: v => Ui.set("shelf", v) }
+                    Toggle { visible: !Ui.hypr; text: "Top-left corner zooms out"; on: Ui.cfg.hotCorner; onToggled: v => Ui.set("hotCorner", v) }
                 }
             }
         }

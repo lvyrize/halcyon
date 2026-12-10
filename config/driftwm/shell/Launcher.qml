@@ -28,6 +28,9 @@ Singleton {
 
     function quote(a) { return "'" + String(a).replace(/'/g, "'\\''") + "'" }
     function iconFor(name) { return name ? Quickshell.iconPath(name, true) : "" }
+    // an open window's app: its real icon and its proper name
+    function appIcon(appId) { const e = DesktopEntries.heuristicLookup(appId); return e ? iconFor(e.icon) : "" }
+    function appName(appId) { const e = DesktopEntries.heuristicLookup(appId); return e ? e.name : Spots.pretty(appId) }
 
     function looksLikeMath(q) {
         if (q.startsWith("=")) return q.length > 1
@@ -77,9 +80,7 @@ Singleton {
 
         for (const e of DesktopEntries.applications.values) {
             if (e.noDisplay) continue
-            let s = score(q, e.name, 60)
-            if (!s) s = Math.max(score(q, e.genericName, 30), score(q, (e.keywords || []).join(" "), 25), score(q, e.id, 20))
-            if (!s && q.length > 2 && fuzzy(q, e.name)) s = 15
+            const s = appScore(q, e)
             if (s) out.push(appRow(e, s + Math.min(20, (used[e.id] || 0) * 2)))
         }
         for (const w of Spots._wins) {
@@ -92,7 +93,29 @@ Singleton {
             if (hit) out.push({ kind: "act", key: a[3], title: a[0], sub: "System", icon: a[1], appIcon: "", score: a[4] ? 40 : 55 })
         }
         out.sort((a, b) => b.score - a.score)
-        return out.slice(0, 7)
+        return out.slice(0, 40)
+    }
+
+    function appScore(q, e) {
+        let s = score(q, e.name, 60)
+        if (!s) s = Math.max(score(q, e.genericName, 30), score(q, (e.keywords || []).join(" "), 25), score(q, e.id, 20))
+        if (!s && q.length > 2 && fuzzy(q, e.name)) s = 15
+        return s
+    }
+    // every app that matches, best first (the full-screen launcher's grid)
+    function apps(text) {
+        const q = text.trim().toLowerCase()
+        const used = counts.counts || {}
+        const out = []
+        for (const e of DesktopEntries.applications.values) {
+            if (e.noDisplay) continue
+            if (!q) { out.push({ e: e, s: 0 }); continue }
+            const s = appScore(q, e)
+            if (s) out.push({ e: e, s: s + Math.min(20, (used[e.id] || 0) * 2) })
+        }
+        if (q) out.sort((a, b) => b.s - a.s || a.e.name.localeCompare(b.e.name))
+        else out.sort((a, b) => a.e.name.localeCompare(b.e.name))
+        return out.map(x => x.e)
     }
 
     function appRow(e, s) {
@@ -101,29 +124,38 @@ Singleton {
     }
     function winRow(w, s) {
         const e = DesktopEntries.heuristicLookup(w.app_id)
-        const spot = Object.keys(Spots.bookmarks).find(k => Spots.near(w.position, Spots.bookmarks[k], 1400, 800))
+        const n = Spots.numOf(w)
         return { kind: "win", key: String(w.id), title: e ? e.name : Spots.pretty(w.app_id),
-                 sub: [spot ? "Spot " + spot : "Open", w.suspended ? "asleep" : "", w.title].filter(s => s).join(" · "),
+                 sub: [n ? "Super+" + n : "Open", w.suspended ? "asleep" : "", w.title].filter(s => s).join(" · "),
                  icon: "app-window", appIcon: e ? iconFor(e.icon) : "", score: s }
     }
+
+    // open an app from its desktop entry, and count it so it floats up next time
+    function launch(e) {
+        if (!e) return false
+        const c = Object.assign({}, counts.counts || {})
+        c[e.id] = (c[e.id] || 0) + 1
+        counts.counts = c
+        let cmd = e.command.map(quote).join(" ")
+        if (e.runInTerminal) cmd = "kitty -e " + cmd
+        if (e.workingDirectory) cmd = "cd " + quote(e.workingDirectory) + " && " + cmd
+        // through the compositor, so the app gets the session's environment (not the shell's software renderer)
+        Ui.exec(cmd)
+        return true
+    }
+    // open an app by the id its windows have (Super+number on a pinned app that isn't running)
+    function openApp(appId) { return launch(DesktopEntries.byId(appId) || DesktopEntries.heuristicLookup(appId)) }
+    function usage(id) { return (counts.counts || {})[id] || 0 }
 
     function run(r) {
         if (!r) return
         if (r.kind === "app") {
-            const e = DesktopEntries.byId(r.key)
-            if (!e) return
-            const c = Object.assign({}, counts.counts || {})
-            c[e.id] = (c[e.id] || 0) + 1
-            counts.counts = c
-            let cmd = e.command.map(quote).join(" ")
-            if (e.runInTerminal) cmd = "kitty -e " + cmd
-            if (e.workingDirectory) cmd = "cd " + quote(e.workingDirectory) + " && " + cmd
-            // through driftwm, so the app gets the session's environment (not the shell's software renderer)
-            Quickshell.execDetached(["driftwm", "msg", "action", "exec " + cmd])
+            launch(DesktopEntries.byId(r.key))
             Ui.panel = ""
         } else if (r.kind === "win") {
             Ui.panel = ""
-            Quickshell.execDetached(["sh", "-c", 'driftwm msg relaunch --id "$1" 2>/dev/null; driftwm msg focus --id "$1"', "sh", r.key])
+            const w = Spots._wins.find(x => String(x.id) === r.key)
+            if (w) Spots.show(w)
         } else if (r.kind === "calc") {
             if (r.key !== "") Quickshell.execDetached(["wl-copy", "--", r.key])
             Ui.panel = ""

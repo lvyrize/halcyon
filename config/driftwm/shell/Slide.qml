@@ -5,6 +5,7 @@ Item {
     id: s
     property real value: 0
     property bool interactive: true
+    property bool wheel: true          // false inside lists that scroll, so scrolling past doesn't change it
     readonly property real v: Math.max(0, Math.min(1, value))
     signal moved(real v)
     implicitHeight: 16
@@ -44,6 +45,6 @@ Item {
         function set(mx) { s.moved(Math.max(0, Math.min(1, mx / s.width))) }
         onPressed: m => set(m.x)
         onPositionChanged: m => { if (pressed) set(m.x) }
-        onWheel: w => s.moved(Math.max(0, Math.min(1, s.v + (w.angleDelta.y > 0 ? 0.05 : -0.05))))
+        onWheel: w => { if (!s.wheel) { w.accepted = false; return } s.moved(Math.max(0, Math.min(1, s.v + (w.angleDelta.y > 0 ? 0.05 : -0.05)))) }
     }
 }

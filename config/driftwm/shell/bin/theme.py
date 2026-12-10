@@ -105,7 +105,17 @@ def borders(fg, bg, accent):
     s = re.sub(r'^border_color = "#[0-9a-fA-F]+"', f'border_color = "{mix(bg, fg, 0.25)}"', s, flags=re.M)
     s = re.sub(r'^border_color_focused = "#[0-9a-fA-F]+"', f'border_color_focused = "{accent}"', s, flags=re.M)
     open(CONF, "w").write(s)
-    subprocess.run(["driftwm", "msg", "action", "reload-config"], capture_output=True)
+    # the same borders for Hypr mode: hypr/hyprland.lua loads this file last
+    hypr = os.path.join(HOME, ".config/driftwm/hypr")
+    if os.path.isdir(hypr):
+        with open(os.path.join(hypr, "theme.lua"), "w") as f:
+            f.write("-- written by shell/bin/theme.py: window borders in the theme's colours\n"
+                    'hl.config({ general = { col = { active_border = "rgb(%s)", inactive_border = "rgb(%s)" } } })\n'
+                    % (accent.lstrip("#"), mix(bg, fg, 0.25).lstrip("#")))
+    if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE") and os.environ.get("XDG_CURRENT_DESKTOP") == "Hyprland":
+        subprocess.run(["hyprctl", "reload"], capture_output=True)
+    else:
+        subprocess.run(["driftwm", "msg", "action", "reload-config"], capture_output=True)
 
 
 def main(argv):
@@ -133,7 +143,27 @@ def main(argv):
     with open(tmp, "w") as f:
         json.dump(theme, f, indent=2)
     os.replace(tmp, os.path.join(SHELL, "theme.json"))
+    redraw_wallpaper()
     print(json.dumps(theme))
+
+
+def redraw_wallpaper():
+    """Wallpapers drawn in the theme's colours (Dithered · Theme, ASCII) are redrawn in the new ones."""
+    if os.environ.get("WALLS_APPLYING"):
+        return                      # walls-apply.sh is already drawing it
+    try:
+        lines = open(os.path.join(HOME, ".cache/driftwm-walls/current")).read().split("\n")
+        src = open(os.path.join(HOME, ".cache/driftwm-walls/source")).read().strip()
+    except OSError:
+        return
+    style = lines[1] if len(lines) > 1 else ""
+    live = lines[2] if len(lines) > 2 else ""
+    if style == "live":
+        style, live = "theme", "live"
+    if style in ("theme", "ascii") and src:
+        subprocess.Popen([os.path.join(SHELL, "bin", "walls-apply.sh"), src, style, live],
+                         env=dict(os.environ, WALLS_APPLYING="1"), stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL, start_new_session=True)
 
 
 def refresh():

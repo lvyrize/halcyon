@@ -13,16 +13,19 @@ CLONE_DIR="$HOME/.local/share/driftwm-dotfiles"
 # packages from the official Arch repos
 PACKAGES=(
   quickshell          # the dock, panels and notifications
+  hyprland            # Hyprland mode (dock → Settings → Windows)
   matugen             # colors from your wallpaper
   kitty               # terminal (Super+Q)
   fuzzel              # wallpaper search
   swaylock            # backup lock screen
   grim slurp wl-clipboard satty   # screenshots, and Edit in the preview
+  wf-recorder ffmpeg  # screen recording (Super+Shift+S, Video)
+  tesseract tesseract-data-eng zbar libnotify  # capture tools: copy text, read QR codes; notices
   cliphist            # clipboard history (Super+V)
   libqalculate        # sums in the launcher
   bluez bluez-utils   # Bluetooth in the System panel
   playerctl           # music controls
-  wireplumber pavucontrol   # sound
+  wireplumber         # sound (devices and per-app volume live in the island)
   xwayland-satellite  # X11 apps and games
   imagemagick python python-pillow python-numpy   # wallpaper styles
   ttf-iosevka-nerd    # the font
@@ -117,6 +120,7 @@ if [ "$SKIP_PACKAGES" = 0 ]; then
 fi
 [ -e "$HOME/.config/driftwm" ] && printf '  • move your current ~/.config/driftwm to a backup folder\n'
 printf '  • put the new config in ~/.config/driftwm\n'
+printf '  • add a "driftwm-dotfiles" login session that can switch between driftwm and Hyprland (asks for sudo)\n'
 printf '  • add a starter wallpaper to ~/Pictures/Wallpapers\n'
 [ "$DRY" = 1 ] && printf '\n%sDry run: nothing will be changed.%s\n' "$Y" "$N"
 echo
@@ -172,6 +176,14 @@ if [ "$DRY" = 0 ]; then
     || warn "couldn't set the theme yet. Pick one in Settings once you're logged in."
 fi
 
+# ---------- login session ----------
+# driftwm or Hyprland, whichever Settings → Windows says. The script in /usr/local/bin only
+# hands over to shell/bin/session.sh in your config, so later changes need no root.
+step "Login session"
+run sudo install -Dm755 "$SRC/session/driftwm-dotfiles-session" /usr/local/bin/driftwm-dotfiles-session
+run sudo install -Dm644 "$SRC/session/driftwm-dotfiles.desktop" /usr/local/share/wayland-sessions/driftwm-dotfiles.desktop
+ok "added driftwm-dotfiles to the login screen"
+
 # ---------- wallpaper ----------
 step "Wallpaper"
 walls="$HOME/Pictures/Wallpapers"
@@ -193,10 +205,10 @@ fi
 if [ "$DRY" = 1 ]; then printf '\n%sDry run finished. Nothing was changed.%s\n' "$Y" "$N"; exit 0; fi
 printf '\n%sAll done.%s\n\n' "$G$B" "$N"
 if [ -n "${WAYLAND_DISPLAY:-}" ] && pgrep -x driftwm >/dev/null; then
-  echo "You're already in driftwm. Log out and back in to load the new config."
+  echo "You're already in driftwm. Log out, then choose driftwm-dotfiles on the login screen."
 else
-  echo "Log out, then choose driftwm on the login screen."
-  echo "No login screen? Run driftwm-session from a TTY."
+  echo "Log out, then choose driftwm-dotfiles on the login screen."
+  echo "No login screen? Run driftwm-dotfiles-session from a TTY."
 fi
 echo "A short guide opens the first time. Super+/ opens it again later."
 [ -n "${backup:-}" ] && echo "Your old config is in $backup if you want anything back."

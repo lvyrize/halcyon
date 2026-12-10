@@ -19,10 +19,11 @@ ShellRoot {
             groups: [
                 { name: "First things to try", rows: [
                     [["Super", "Q"], "Open a terminal."],
-                    [["Super", "R"], "Search for an app, an open window or a sum."],
-                    [["Super", "Tab"], "Zoom out to see every window. Click one to fly back to it."],
-                    [["Alt", "Tab"], "Switch to the next window, like on any other desktop."],
-                    [["Super", "1-9"], "Jump to one of nine spots. Keep one app on each, like workspaces: the app is centred when you land."],
+                    [["Super", "R"], "Open the launcher: apps, open windows, emoji and files, each on its own tab. Type > to run a command."],
+                    [["Super", "D"], "The shelf: a map of your whole canvas, a note that saves itself and a focus timer. Resting the pointer on any screen edge shows a small tab for it too."],
+                    [["Super", "Tab"], "Zoom out over everything, each window labelled with its number. Click one to go to it, or press Super+Tab again to go back."],
+                    [["Alt", "Tab"], "Switch apps, most recent first. Hold Alt, tap Tab, let go."],
+                    [["Super", "1-9"], "Go to an app by its number, wherever it is, and centre it. Open apps get the next free number."],
                     [["Super", "/"], "Open this guide again."]
                 ] }
             ]
@@ -30,7 +31,7 @@ ShellRoot {
         {
             nav: "Moving around", icon: "move",
             title: "Moving around",
-            intro: "Think of the screen as a window onto a much bigger desk. Spots are nine saved places on it, one screen apart, numbered left to right.",
+            intro: "Think of the screen as a window onto a much bigger desk. Put windows wherever you like: Super+number finds them for you.",
             groups: [
                 { name: "Mouse", rows: [
                     [["Drag"], "Drag empty space to slide the view."],
@@ -47,32 +48,35 @@ ShellRoot {
                     [["4 fingers"], "Pinch in to see every window."],
                     [["4 fingers"], "Swipe to jump to the nearest window in that direction."]
                 ] },
-                { name: "Spots", rows: [
-                    [["Super", "1-9"], "Go to a spot and centre the app there. Press again to switch between apps sharing it."],
-                    [["Super", "Shift", "1-9"], "Put the focused window at a spot. That app opens there from now on."],
-                    [["Super", "Ctrl", "1-9"], "Move a spot to where you are now."]
+                { name: "Apps by number", rows: [
+                    [["Super", "1-9"], "Go to that app and centre it. Again: its next window, if it has more than one."],
+                    [["Super", "Shift", "1-9"], "Pin the app you're in to that number for good. Then Super+number opens it when it's closed. Again to unpin."],
+                    [["Super", "Tab"], "See every window with its number on it."]
                 ] }
             ]
         },
         {
             nav: "Keys", icon: "keyboard",
             title: "Keys",
-            intro: "Super is the Windows key. Alt+Tab and Super+arrows are driftwm defaults, the rest are in ~/.config/driftwm/config.toml. Super+Alt+R reloads it after you change something.",
+            intro: "Super is the Windows key. Super+arrows is built into driftwm, the rest are in ~/.config/driftwm/config.toml. Super+Alt+R reloads it after you change something.",
             groups: [
                 { name: "Apps", rows: [
                     [["Super", "Q"], "Terminal (kitty)"],
-                    [["Super", "R"], "Launcher: apps, open windows, sums like 12*7, and Lock, Restart or Shut down"],
+                    [["Super", "R"], "Launcher: apps, windows, emoji and files (Tab switches). Sums like 12*7, > to run a command, Lock, Restart or Shut down"],
+                    [["Super", "."], "Emoji: type a name, Enter copies it"],
+                    [["Super", "D"], "The shelf (also: rest the pointer on any screen edge). Map of the canvas, a note, a focus timer"],
                     [["Super", "C"], "Close the window. Some apps keep running in the tray."],
                     [["Super", "L"], "Lock the screen. It also locks by itself after 10 minutes (Settings)."]
                 ] },
                 { name: "Windows", rows: [
-                    [["Alt", "Tab"], "Next window (Alt+Shift+Tab goes back)"],
+                    [["Alt", "Tab"], "Switch apps, most recent first (Alt+Shift+Tab goes back)"],
                     [["Super", "Arrows"], "Jump to the nearest window in that direction"],
                     [["Super", "M"], "Fill the screen, leaving the gaps and the dock clear. Again to undo."],
                     [["Super", "Shift", "F"], "Fullscreen"]
                 ] },
                 { name: "View", rows: [
-                    [["Super", "Tab"], "See every window (Super+W does the same)"],
+                    [["Super", "Tab"], "Zoom out over everything, and back. The top-left corner of the screen does it too."],
+                    [["Super", "W"], "Zoom out to see the whole canvas"],
                     [["Super", "0"], "Back to normal size"],
                     [["Super", "-"], "Zoom out"],
                     [["Super", "="], "Zoom in"]
@@ -80,14 +84,15 @@ ShellRoot {
                 { name: "Shell", rows: [
                     [["Super", "N"], "Notifications"],
                     [["Super", "V"], "Clipboard history. Type to search, Enter copies it again."],
-                    [["Super", "B"], "System: CPU, memory, Bluetooth, and the power buttons"],
+                    [["Super", "B"], "System: CPU, GPU, memory, disk and Bluetooth"],
                     [["Super", "Shift", "W"], "Wallpaper picker"],
                     [["Super", "/"], "This guide"],
                     [["Super", "Alt", "R"], "Reload the config"]
                 ] },
                 { name: "Media and screenshots", rows: [
                     [["Super", "Space"], "Play or pause music"],
-                    [["Super", "Shift", "S"], "Screenshot an area. It's copied, saved in Pictures/Screenshots, and the dock shows Edit, Folder and Delete (Print does the same)"],
+                    [["Super", "Shift", "S"], "Freeze the screen and capture it. Photo: drag an area or click a window. The tools save it, draw on it, copy its text, read a QR code or pick a colour (keys 1-5). Video: pick an area, then the red button or Enter."],
+                    [["Super", "Shift", "S"], "While recording: stop (or Stop in the dock)"],
                     [["Super", "Print"], "Screenshot the whole screen"]
                 ] }
             ]
@@ -99,7 +104,7 @@ ShellRoot {
             groups: [
                 { name: "Left", rows: [
                     ["layout-grid", "Apps running in the background. Click one to open it, right-click for its menu."],
-                    ["volume-2", "Sound: output, input and the volume of each app. Scroll on it to change the volume, right-click to mute."]
+                    ["volume-2", "Sound: pick the output and mic, set or mute each app, send an app to other speakers. Scroll on it to change the volume, right-click to mute."]
                 ] },
                 { name: "Middle", rows: [
                     ["calendar", "The clock. Hover to see the date, click for the calendar and weather."],

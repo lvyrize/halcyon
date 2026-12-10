@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=driftwm-dotfiles
+Comment=driftwm or Hyprland with the drift shell, switchable from Settings
+Exec=/usr/local/bin/driftwm-dotfiles-session
+Type=Application
+DesktopNames=driftwm

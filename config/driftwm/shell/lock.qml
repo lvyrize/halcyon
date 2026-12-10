@@ -41,7 +41,7 @@ ShellRoot {
 
     Process {
         running: true
-        command: ["sh", "-c", 'sed -n "s/^path = \\"\\(.*\\)\\".*# wallpaper$/\\1/p" "$HOME/.config/driftwm/config.toml" | head -1']
+        command: ["sh", "-c", '{ head -1 "$HOME/.cache/driftwm-walls/current" 2>/dev/null || sed -n "s/^path = \\"\\(.*\\)\\".*# wallpaper$/\\1/p" "$HOME/.config/driftwm/config.toml"; } | head -1']
         stdout: StdioCollector { onStreamFinished: root.wall = text.trim() }
     }
 

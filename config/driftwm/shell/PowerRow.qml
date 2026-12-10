@@ -24,7 +24,7 @@ Item {
                 icon: modelData[1]
                 on: pw.asking === modelData[0]
                 tip: pw.asking === modelData[0] ? "Click again to " + modelData[2].toLowerCase() : modelData[2]
-                tipUp: true
+                tipUp: false
                 onClicked: {
                     if (modelData[3] && pw.asking !== modelData[0]) { pw.asking = modelData[0]; calm.restart(); return }
                     pw.asking = ""

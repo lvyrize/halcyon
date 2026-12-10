@@ -6,11 +6,12 @@ Item {
     property string sub: ""
     default property alias buttons: btns.data
     width: parent ? parent.width : 0
-    height: 28
+    height: 30
     T {
         anchors.verticalCenter: parent.verticalCenter
         text: h.title
         bold: true
+        font.pixelSize: 15
         MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Ui.panel = "" }
     }
     T {
