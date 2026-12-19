@@ -27,7 +27,12 @@ Singleton {
     readonly property var pins: home.pins || {}
     property var _auto: ({})
     property var nums: ({})
-    function numOf(w) { return w ? (nums[w.app_id] || "") : "" }
+    // the number Super+N takes you to it with: its app's number on driftwm, its workspace (1-9) on Hyprland
+    function numOf(w) {
+        if (!w) return ""
+        if (Ui.hypr) return w.workspace >= 1 && w.workspace <= 9 ? w.workspace : ""
+        return nums[w.app_id] || ""
+    }
     function appAt(n) { return Object.keys(nums).find(a => nums[a] === n) || "" }
     function winsOf(app) { return _wins.filter(w => !w.is_widget && w.app_id === app).sort((a, b) => a.id - b.id) }
 
