@@ -4,7 +4,7 @@ import Quickshell.Wayland
 
 // Settings → Theme → Effects: snow, rain, leaves or stars around the island, or whichever fits
 // the weather outside. A small click-through window under the island, stepped by one 30 Hz
-// timer; it sleeps while something is fullscreen.
+// timer, on the desktop layer (behind windows and the island); it sleeps while something is fullscreen.
 PanelWindow {
     id: s
     property string kind: "snow"
@@ -13,7 +13,7 @@ PanelWindow {
     implicitHeight: 340
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
-    WlrLayershell.layer: WlrLayer.Top
+    WlrLayershell.layer: WlrLayer.Bottom          // on the desktop: under windows, the island and its panels
     WlrLayershell.namespace: "drift-effects"
     mask: Region {}
     visible: !Spots.fullscreen

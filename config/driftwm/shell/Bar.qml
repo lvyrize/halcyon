@@ -212,6 +212,18 @@ PanelWindow {
             }
         }
 
+        // frosted sheen: a little light caught in the glass, brightest at the bottom edge
+        Rectangle {
+            anchors.fill: parent
+            z: -1
+            bottomLeftRadius: island.bottomLeftRadius
+            bottomRightRadius: island.bottomRightRadius
+            gradient: Gradient {
+                GradientStop { position: 0; color: Theme.c(0.015) }
+                GradientStop { position: 0.7; color: Theme.c(0.035) }
+                GradientStop { position: 1; color: Theme.c(0.07) }
+            }
+        }
         // a faint edge, so it reads on dark windows too (starts where the flared corners end)
         Item {
             y: win.fr; width: parent.width; height: parent.height - win.fr
@@ -224,7 +236,7 @@ PanelWindow {
                 bottomLeftRadius: island.bottomLeftRadius
                 bottomRightRadius: island.bottomRightRadius
                 border.width: 1
-                border.color: Theme.c(0.09)
+                border.color: Theme.edge
             }
         }
 

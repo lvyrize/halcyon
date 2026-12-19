@@ -34,7 +34,8 @@ hl.config({
   },
   decoration = {
     rounding = 12,
-    blur = { enabled = true, size = 4, passes = 2, new_optimizations = true },
+    -- frosted glass: wide enough that what is behind turns to colour, not readable text
+    blur = { enabled = true, size = 9, passes = 3, noise = 0.02, vibrancy = 0.25, contrast = 1.0, brightness = 0.9, new_optimizations = true, xray = false },
     shadow = { enabled = false },
   },
   dwindle = { preserve_split = true },
@@ -62,7 +63,8 @@ hl.animation({ leaf = "fade", enabled = true, speed = 5, bezier = "drift" })
 hl.animation({ leaf = "workspaces", enabled = true, speed = 5, bezier = "drift", style = "slide" })
 
 -- the shell's panels and dock: frosted like driftwm draws them
-hl.layer_rule({ match = { namespace = "^drift-" }, blur = true, ignore_alpha = 0.3 })
+-- (patterns match the whole name, hence the .*)
+hl.layer_rule({ match = { namespace = "^drift-.*$" }, blur = true, ignore_alpha = 0.3 })
 
 -- games: Roblox keeps its own fullscreen in step, games may tear
 hl.window_rule({ match = { class = "^(org\\.vinegarhq\\.Sober)$" }, sync_fullscreen = true })
