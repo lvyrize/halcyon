@@ -108,8 +108,8 @@ for i = 1, 9 do
   hl.bind(mod .. " + " .. i, hl.dsp.focus({ workspace = i }))
   hl.bind(mod .. " + SHIFT + " .. i, hl.dsp.window.move({ workspace = i }))
 end
-hl.bind(mod .. " + mouse_down", hl.dsp.focus({ workspace = "e+1" }))
-hl.bind(mod .. " + mouse_up", hl.dsp.focus({ workspace = "e-1" }))
+hl.bind(mod .. " + mouse_down", hl.dsp.exec_cmd(ipc("spot 1")))    -- next workspace, empty ones too (1 to 9)
+hl.bind(mod .. " + mouse_up", hl.dsp.exec_cmd(ipc("spot -1")))
 hl.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })
 
 -- the shell

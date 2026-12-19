@@ -271,8 +271,10 @@ Singleton {
         else t = _mru.map(id => ws.find(w => w.id === id)).find(w => w) || ws[0]
         show(t)
     }
-    // Super+scroll on driftwm: the next or previous number that has an app, round and round
+    // Super+scroll: on driftwm the next or previous number that has an app, round and round
     function step(d) {
+        // Hyprland: the next workspace, empty or not, 1 to 9 like Super+number
+        if (Ui.hypr) { const n = Math.max(1, Math.min(9, (activeWs || 1) + d)); if (n !== activeWs) workspace(n); return }
         const used = [1, 2, 3, 4, 5, 6, 7, 8, 9].filter(n => appAt(n))
         if (!used.length) return
         const here = +numOf(_wins.find(w => w.id === _focus)) || 0
