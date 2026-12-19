@@ -107,7 +107,7 @@ On Hyprland (Settings → Windows → Hyprland) these change, the rest stay the 
 
 Zooming out, Super+Tab and Live wallpapers need driftwm's canvas, so they're driftwm only. On Hyprland the wallpaper stays still. Switching only works in the Halcyon session from the login screen: it closes one window manager and the session opens the other. Hyprland's settings live in `~/.config/driftwm/hypr/hyprland.lua`. Your own `~/.config/hypr` isn't used or touched.
 
-With a mouse, drag empty space to move around and scroll over empty space to zoom. Super+left drag moves a window and Super+right drag resizes it. On a trackpad, swipe with three fingers to move and pinch to zoom.
+With a mouse, drag empty space to move around and scroll over empty space to zoom. Super+scroll goes to the next or previous numbered app, and Super+Ctrl+scroll zooms from anywhere. Super+left drag moves a window and Super+right drag resizes it. On a trackpad, swipe with three fingers to move and pinch to zoom.
 
 ## Wallpapers and colors
 

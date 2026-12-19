@@ -66,6 +66,7 @@ ShellRoot {
         function snap(): void { Snap.begin() }
         // Super+1-9 goes to that app, Super+Shift+1-9 pins the app you're in to it
         function app(n: string): void { Spots.go(n) }
+        function spot(d: int): void { Spots.step(d) }
         function pin(n: string): void { Spots.pin(n) }
         // open an app by the id its windows have (bin/reopen.py, after switching)
         function openApp(id: string): void { Launcher.openApp(id) }

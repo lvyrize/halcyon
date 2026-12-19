@@ -136,7 +136,9 @@ blur = true                    # frost behind the see-through terminal
 "wheel-scroll" = "zoom"
 
 [mouse.anywhere]
-"mod+wheel-scroll" = "zoom"
+"mod+ctrl+wheel-scroll" = "zoom" # Super+Ctrl+scroll anywhere = zoom
+"mod+wheel-down" = "spawn qs -p @HOME@/.config/driftwm/shell ipc call island spot 1"    # Super+scroll: next app by number
+"mod+wheel-up" = "spawn qs -p @HOME@/.config/driftwm/shell ipc call island spot -1"
 
 # --- the launcher: frost what is behind it (Settings → Theme → Opacity makes it see-through) ---
 [[window_rules]]

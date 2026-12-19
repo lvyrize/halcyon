@@ -36,7 +36,8 @@ ShellRoot {
                 { name: "Mouse", rows: [
                     [["Drag"], "Drag empty space to slide the view."],
                     [["Scroll"], "Scroll over empty space to zoom in and out."],
-                    [["Super", "Scroll"], "Zoom from anywhere, even over a window."],
+                    [["Super", "Scroll"], "Go to the next or previous numbered app."],
+                    [["Super", "Ctrl", "Scroll"], "Zoom from anywhere, even over a window."],
                     [["Super", "Left drag"], "Move a window."],
                     [["Super", "Right drag"], "Resize a window."],
                     [["Alt", "Middle click"], "Make a window fill the screen. Do it again to put it back."],

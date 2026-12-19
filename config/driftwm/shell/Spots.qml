@@ -271,6 +271,15 @@ Singleton {
         else t = _mru.map(id => ws.find(w => w.id === id)).find(w => w) || ws[0]
         show(t)
     }
+    // Super+scroll on driftwm: the next or previous number that has an app, round and round
+    function step(d) {
+        const used = [1, 2, 3, 4, 5, 6, 7, 8, 9].filter(n => appAt(n))
+        if (!used.length) return
+        const here = +numOf(_wins.find(w => w.id === _focus)) || 0
+        let k = used.indexOf(here)
+        k = k < 0 ? (d > 0 ? 0 : used.length - 1) : (k + d + used.length) % used.length
+        go(used[k])
+    }
     function show(w) {
         if (Ui.hypr) {                      // Hyprland goes to the window's workspace itself
             Ui.hdsp('hl.dsp.focus({ window = "address:' + w.address + '" })', "focuswindow address:" + w.address)
