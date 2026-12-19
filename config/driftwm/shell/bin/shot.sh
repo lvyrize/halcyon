@@ -11,14 +11,19 @@
 #   shot.sh colour X Y        copy the colour of that pixel as #rrggbb
 # A picture is copied, saved in ~/Pictures/Screenshots and shown in the dock (Edit, Folder, Delete).
 mode=${1:-area}
+shell=$(cd "$(dirname "$0")/.." && pwd)
+# Settings → Screenshot: the folder, the language text is read in, and the dock's preview
+set_() { jq -r ".$1 // empty" "$shell/settings.json" 2>/dev/null; }
 pics=$(xdg-user-dir PICTURES 2>/dev/null); [ -d "$pics" ] || pics=$HOME/Pictures
-dir=$pics/Screenshots
+dir=$(set_ shotDir); dir=${dir/#\~/$HOME}; [ -n "$dir" ] || dir=$pics/Screenshots
+lang=$(set_ ocrLang); [ -n "$lang" ] || lang=eng
+preview=$(set_ shotPreview)
 cache=$HOME/.cache/driftwm-shell
 freeze=$cache/freeze.png
 mkdir -p "$dir" "$cache"
 f=$dir/Screenshot_$(date +%Y-%m-%d-%H%M%S).png
 
-tell() { qs -p "$HOME/.config/driftwm/shell" ipc call island shot "$1"; }
+tell() { if [ "$preview" = false ]; then say "Saved" "$(basename "$1")" camera; else qs -p "$shell" ipc call island shot "$1"; fi; }
 say() { notify-send -a Capture -i "${3:-camera}" "$1" "$2"; }
 part=$cache/part.png
 cutout() { magick "$freeze" -crop "${3}x${4}+${1}+${2}" +repage "$part"; }
@@ -34,7 +39,7 @@ case $mode in
   text)
     cutout "$2" "$3" "$4" "$5" || exit 1
     # small text reads better a little bigger
-    t=$(magick "$part" -resize 200% -colorspace gray - | tesseract - - 2>/dev/null | sed -e 's/[[:space:]]*$//' | sed '/./,$!d')
+    t=$(magick "$part" -resize 200% -colorspace gray - | tesseract -l "$lang" - - 2>/dev/null | sed -e 's/[[:space:]]*$//' | sed '/./,$!d')
     if [ -z "$t" ]; then say "No text found" "Try a larger area, or one with sharper text."; exit 0; fi
     printf '%s' "$t" | wl-copy
     say "Text copied" "$(printf '%s' "$t" | head -c 160)"; exit 0 ;;

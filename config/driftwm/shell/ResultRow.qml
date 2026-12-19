@@ -20,7 +20,7 @@ Rectangle {
     height: image !== "" ? 56 : 44
     radius: 12
     color: current ? Theme.c(0.1) : Theme.c(0)
-    Behavior on color { ColorAnimation { duration: 180; easing.type: Easing.OutCubic } }
+    Behavior on color { ColorAnimation { duration: Theme.dur(180); easing.type: Easing.OutCubic } }
 
     Item {
         id: lead

@@ -16,7 +16,10 @@ import subprocess
 import sys
 
 HOME = os.path.expanduser("~")
-SHELL = os.path.join(HOME, ".config/driftwm/shell")
+SHELL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# installed on its own for plain Hyprland (install-island.sh): the window borders and the
+# wallpaper there are the user's own, so only the shell's colours and icons change
+PLAIN = SHELL != os.path.join(HOME, ".config/driftwm/shell")
 CONF = os.path.join(HOME, ".config/driftwm/config.toml")
 CACHE = os.path.join(HOME, ".cache/driftwm-shell/icons")
 
@@ -101,6 +104,8 @@ def icons(fg, dark):
 
 
 def borders(fg, bg, accent):
+    if PLAIN:
+        return
     s = open(CONF).read()
     s = re.sub(r'^border_color = "#[0-9a-fA-F]+"', f'border_color = "{mix(bg, fg, 0.25)}"', s, flags=re.M)
     s = re.sub(r'^border_color_focused = "#[0-9a-fA-F]+"', f'border_color_focused = "{accent}"', s, flags=re.M)
@@ -149,7 +154,7 @@ def main(argv):
 
 def redraw_wallpaper():
     """Wallpapers drawn in the theme's colours (Dithered · Theme, ASCII) are redrawn in the new ones."""
-    if os.environ.get("WALLS_APPLYING"):
+    if PLAIN or os.environ.get("WALLS_APPLYING"):
         return                      # walls-apply.sh is already drawing it
     try:
         lines = open(os.path.join(HOME, ".cache/driftwm-walls/current")).read().split("\n")

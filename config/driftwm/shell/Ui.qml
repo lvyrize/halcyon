@@ -11,7 +11,7 @@ Singleton {
     property string panel: ""          // "", vol, sys, cal, ntf, tray, settings, run, clip, switch, spots
     property int calOffset: 0
     readonly property bool sides: cfg.sides
-    readonly property alias cfg: cfg
+    readonly property alias cfg: cfgFile.data
 
     // settings, read anywhere as Ui.cfg.<name>
     readonly property bool clock24: cfg.clock24
@@ -28,9 +28,10 @@ Singleton {
         "strawberry", "lollypop", "clementine", "quodlibet", "audacious", "deadbeef", "g4music", "gapless",
         "harmonoid", "tauon", "musikcube", "euphonica", "termusic", "ncspot", "cmus", "mpd", "kew"
     ]
+    readonly property var musicExtra: cfg.musicExtra.split(",").map(m => m.trim().toLowerCase()).filter(m => m)
     function isMusic(p) {
         const id = [p.identity, p.desktopEntry, p.dbusName].join(" ").toLowerCase()
-        return musicApps.some(m => id.includes(m))
+        return musicApps.concat(musicExtra).some(m => id.includes(m))
     }
     readonly property var players: Mpris.players.values.filter(p => isMusic(p))
     readonly property var player: players.find(p => p.isPlaying) || players[0] || null
@@ -47,6 +48,12 @@ Singleton {
         launcher = true
     }
     function toggle(p) {
+        // Settings is its own window (settings.qml), started and closed by bin/settings.sh
+        if (p === "settings" || p.startsWith("settings:")) {
+            panel = ""
+            Quickshell.execDetached([Quickshell.shellDir + "/bin/settings.sh"].concat(p.includes(":") ? [p.split(":")[1]] : []))
+            return
+        }
         if (p === "run") { if (launcher) launcherBye(); else launch(0, ""); return }
         if (p === "cal") calOffset = 0
         panel = panel === p ? "" : p
@@ -60,7 +67,7 @@ Singleton {
         if (a === "lock") lock()
         else if (a === "suspend") Quickshell.execDetached([Quickshell.shellDir + "/bin/lock.sh", "--suspend"])
         else if (a === "logout") {
-            if (hypr) Hyprland.dispatch("hl.dsp.exit()")
+            if (hypr) hdsp("hl.dsp.exit()", "exit")
             else Quickshell.execDetached(["driftwm", "msg", "action", "quit"])
         }
         else if (a === "reboot") Quickshell.execDetached(["systemctl", "reboot"])
@@ -72,7 +79,7 @@ Singleton {
     // run a command the way the compositor runs its own, so the app gets the session's
     // environment (not the shell's software renderer)
     function exec(cmd) {
-        if (hypr) Hyprland.dispatch("hl.dsp.exec_cmd(" + lua(cmd) + ")")
+        if (hypr) hdsp("hl.dsp.exec_cmd(" + lua(cmd) + ")", "exec " + cmd)
         else Quickshell.execDetached(["driftwm", "msg", "action", "exec " + cmd])
     }
     function lua(s) { return '"' + String(s).replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\n/g, "\\n") + '"' }
@@ -80,11 +87,33 @@ Singleton {
 
     // Windows: driftwm's canvas or Hyprland. `hypr` is what's running right now. Switching
     // (bin/switch.sh) closes this compositor and opens the other with the same apps; only the
-    // driftwm-dotfiles login session can do that, because its bin/session.sh starts the other.
+    // Driftwood login session can do that, because its bin/session.sh starts the other.
     // (both, because a Hyprland login can leave its signature behind in systemd's environment)
     readonly property bool hypr: (Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE") || "") !== ""
                                  && Quickshell.env("XDG_CURRENT_DESKTOP") === "Hyprland"
-    readonly property bool canSwitch: (Quickshell.env("DRIFTWM_DOTFILES_SESSION") || "") !== ""
+    readonly property bool canSwitch: (Quickshell.env("DRIFTWOOD_SESSION") || "") !== ""
+    // Hyprland on its own (install-island.sh), not the Driftwood session: the wallpaper,
+    // the window borders and the Drift/Hyprland switch belong to the user's own setup there
+    readonly property bool plain: hypr && !canSwitch && serpSwitch === ""
+    // your own Hyprland, taking turns with serpantinum: serpantinum-mods/scripts/shell-mode.sh
+    // starts the island with ISLAND_SERP set to itself, so Settings can switch back
+    readonly property string serpSwitch: hypr ? (Quickshell.env("ISLAND_SERP") || "") : ""
+    function toSerpantinum() { panel = ""; Quickshell.execDetached([serpSwitch, "serpantinum"]) }
+
+    // Hyprland 0.57 takes Lua in `dispatch` (hl.dsp.focus(...)), older ones the classic words
+    // (focuswindow ...). Which one, from `hyprctl version`; until that answers, guess Lua.
+    property bool hyprLua: true
+    function hdsp(luaCmd, classic) { Hyprland.dispatch(hyprLua ? luaCmd : classic) }
+    Process {
+        running: root.hypr
+        command: ["hyprctl", "-j", "version"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const m = /"tag"\s*:\s*"v?(\d+)\.(\d+)/.exec(text) || /"version"\s*:\s*"v?(\d+)\.(\d+)/.exec(text)
+                if (m) root.hyprLua = Number(m[1]) > 0 || Number(m[2]) >= 57
+            }
+        }
+    }
     function setWm(m) {
         if ((m === "hypr") === hypr || !canSwitch) return
         Quickshell.execDetached([Quickshell.shellDir + "/bin/switch.sh", m])
@@ -98,28 +127,5 @@ Singleton {
         Quickshell.execDetached([Quickshell.shellDir + "/bin/theme.py", cfg.theme, cfg.themeMode, cfg.themeScheme])
     }
 
-    FileView {
-        path: Quickshell.shellDir + "/settings.json"
-        watchChanges: true
-        onFileChanged: reload()
-        onAdapterUpdated: writeAdapter()
-        onLoadFailed: err => { if (err === FileViewError.FileNotFound) writeAdapter() }
-        JsonAdapter {
-            id: cfg
-            property bool sides: true
-            property string theme: "cream"
-            property string themeMode: "dark"
-            property string themeScheme: "scheme-tonal-spot"
-            property bool clock24: true
-            property bool dockMusic: true
-            property bool trackTitle: true
-            property bool scrollVolume: true
-            property string asciiSize: "fine"     // ASCII wallpaper letters: fine, small, medium, large
-            property int lockAfter: 10            // minutes idle before the screen locks, 0 = never
-            property string spotLabels: "always"  // label windows when zoomed out: always, tab (Super+Tab only), never
-            property bool shelf: true             // the shelf out of the left screen edge
-            property bool hotCorner: true         // the top-left corner zooms out over everything
-            property string wm: "drift"           // which one the driftwm-dotfiles session starts: drift or hypr
-        }
-    }
+    Cfg { id: cfgFile }
 }

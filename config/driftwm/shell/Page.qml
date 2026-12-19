@@ -66,7 +66,7 @@ Item {
         bottomLeftRadius: 22
         bottomRightRadius: 22
         opacity: fl.contentY + fl.height < fl.contentHeight - 2 ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: 200 } }
+        Behavior on opacity { NumberAnimation { duration: Theme.dur(200) } }
         gradient: Gradient {
             GradientStop { position: 0; color: "transparent" }
             GradientStop { position: 1; color: Theme.ink }

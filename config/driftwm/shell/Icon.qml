@@ -13,13 +13,13 @@ Item {
         source: i.name ? Theme.iconDir + "/c/" + i.name + ".svg" : ""
         sourceSize: Qt.size(i.size, i.size)
         opacity: i.dark ? 0 : 1
-        Behavior on opacity { NumberAnimation { duration: 250; easing.type: Easing.OutCubic } }
+        Behavior on opacity { NumberAnimation { duration: Theme.dur(250); easing.type: Easing.OutCubic } }
     }
     Image {
         anchors.fill: parent
         source: i.name ? Theme.iconDir + "/k/" + i.name + ".svg" : ""
         sourceSize: Qt.size(i.size, i.size)
         opacity: i.dark ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: 250; easing.type: Easing.OutCubic } }
+        Behavior on opacity { NumberAnimation { duration: Theme.dur(250); easing.type: Easing.OutCubic } }
     }
 }

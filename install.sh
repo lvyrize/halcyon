@@ -7,8 +7,8 @@
 #   ./install.sh --help     all options
 set -euo pipefail
 
-REPO_URL="https://github.com/lvyrize/driftwm-dotfiles.git"
-CLONE_DIR="$HOME/.local/share/driftwm-dotfiles"
+REPO_URL="https://github.com/lvyrize/driftwood.git"
+CLONE_DIR="$HOME/.local/share/driftwood"
 
 # packages from the official Arch repos
 PACKAGES=(
@@ -25,6 +25,8 @@ PACKAGES=(
   libqalculate        # sums in the launcher
   bluez bluez-utils   # Bluetooth in the System panel
   playerctl           # music controls
+  cava                # Settings → Island → Real visualizer
+  sound-theme-freedesktop  # Settings → Sounds
   wireplumber         # sound (devices and per-app volume live in the island)
   xwayland-satellite  # X11 apps and games
   imagemagick python python-pillow python-numpy   # wallpaper styles
@@ -87,7 +89,7 @@ done
 SRC=$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd || true)
 if [ -z "$SRC" ] || [ ! -d "$SRC/config/driftwm" ]; then
   command -v git >/dev/null || die "git is needed to download the files: sudo pacman -S git"
-  printf 'Downloading driftwm-dotfiles to %s\n' "$CLONE_DIR"
+  printf 'Downloading Driftwood to %s\n' "$CLONE_DIR"
   if [ -d "$CLONE_DIR/.git" ]; then
     git -C "$CLONE_DIR" pull --ff-only -q || die "couldn't update $CLONE_DIR"
   else
@@ -120,7 +122,7 @@ if [ "$SKIP_PACKAGES" = 0 ]; then
 fi
 [ -e "$HOME/.config/driftwm" ] && printf '  • move your current ~/.config/driftwm to a backup folder\n'
 printf '  • put the new config in ~/.config/driftwm\n'
-printf '  • add a "driftwm-dotfiles" login session that can switch between driftwm and Hyprland (asks for sudo)\n'
+printf '  • add a "Driftwood" login session that can switch between driftwm and Hyprland (asks for sudo)\n'
 printf '  • add a starter wallpaper to ~/Pictures/Wallpapers\n'
 [ "$DRY" = 1 ] && printf '\n%sDry run: nothing will be changed.%s\n' "$Y" "$N"
 echo
@@ -180,9 +182,19 @@ fi
 # driftwm or Hyprland, whichever Settings → Windows says. The script in /usr/local/bin only
 # hands over to shell/bin/session.sh in your config, so later changes need no root.
 step "Login session"
-run sudo install -Dm755 "$SRC/session/driftwm-dotfiles-session" /usr/local/bin/driftwm-dotfiles-session
-run sudo install -Dm644 "$SRC/session/driftwm-dotfiles.desktop" /usr/local/share/wayland-sessions/driftwm-dotfiles.desktop
-ok "added driftwm-dotfiles to the login screen"
+run sudo install -Dm755 "$SRC/session/driftwood-session" /usr/local/bin/driftwood-session
+run sudo install -Dm644 "$SRC/session/driftwood.desktop" /usr/local/share/wayland-sessions/driftwood.desktop
+ok "added Driftwood to the login screen"
+
+# The island shows notifications. Another notification app that D-Bus can start on demand
+# (mako, dunst, swaync) wins the race at login whenever something notifies before the shell
+# is up, and then its own boxes show instead of the island's. Keep them from starting.
+for unit in mako.service dunst.service swaync.service; do
+  if systemctl --user cat "$unit" >/dev/null 2>&1; then
+    run systemctl --user mask --now "$unit" 2>/dev/null && ok "$unit won't take over notifications" \
+      || warn "couldn't turn off $unit; its boxes may show instead of the island's"
+  fi
+done
 
 # ---------- wallpaper ----------
 step "Wallpaper"
@@ -205,10 +217,10 @@ fi
 if [ "$DRY" = 1 ]; then printf '\n%sDry run finished. Nothing was changed.%s\n' "$Y" "$N"; exit 0; fi
 printf '\n%sAll done.%s\n\n' "$G$B" "$N"
 if [ -n "${WAYLAND_DISPLAY:-}" ] && pgrep -x driftwm >/dev/null; then
-  echo "You're already in driftwm. Log out, then choose driftwm-dotfiles on the login screen."
+  echo "You're already in driftwm. Log out, then choose Driftwood on the login screen."
 else
-  echo "Log out, then choose driftwm-dotfiles on the login screen."
-  echo "No login screen? Run driftwm-dotfiles-session from a TTY."
+  echo "Log out, then choose Driftwood on the login screen."
+  echo "No login screen? Run driftwood-session from a TTY."
 fi
 echo "A short guide opens the first time. Super+/ opens it again later."
 [ -n "${backup:-}" ] && echo "Your old config is in $backup if you want anything back."

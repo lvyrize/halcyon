@@ -14,6 +14,15 @@ ShellRoot {
     property var all: []
     property var list: []
     property string filter: "all"
+    property string folder: ""         // "" = every folder
+    readonly property var folders: {
+        const n = {}
+        for (const e of all) if (e.folder) n[e.folder] = (n[e.folder] || 0) + 1
+        return Object.keys(n).sort().map(k => [k, n[k]])
+    }
+    readonly property string wallDir: home + "/Pictures/Wallpapers"
+    readonly property var everyOpts: [0, 15, 30, 60, 180]
+    function everyText(m) { return m >= 60 ? m / 60 + "h" : m + "m" }
     property string query: ""
     property string style: "original"
     property bool live: false          // the picture drifts as you move around the canvas
@@ -42,7 +51,7 @@ ShellRoot {
     function refilter(reset) {
         const keep = cur ? cur.name : startName
         const q = query.toLowerCase()
-        let l = all.filter(e => !q || e.name.toLowerCase().includes(q))
+        let l = all.filter(e => (!q || e.name.toLowerCase().includes(q)) && (!folder || e.folder === folder))
         if (filter === "favorites") l = l.filter(e => store.favorites.indexOf(e.name) >= 0)
         else if (filter === "history") l = store.history.map(n => l.find(e => e.name === n)).filter(e => e)
         else if (filter === "live") l = l.filter(e => e.kind === "live")
@@ -52,6 +61,22 @@ ShellRoot {
         if (!reset && keep) { const k = l.findIndex(e => e.name === keep); if (k >= 0) t = k }
         target = t
         if (startName) { pos = t; startName = "" }
+    }
+    function setFolder(f) { folder = f; folderMenu.open = false; refilter(true) }
+    // move the wallpaper in the middle into a folder (made if it's new), then index again
+    function moveTo(f) {
+        folderMenu.open = false
+        if (!cur || (cur.folder || "") === f) return
+        const dest = wallDir + "/" + f
+        startName = cur.name
+        Quickshell.execDetached(["sh", "-c", 'mkdir -p "$1" && mv -n "$2" "$1"/ && python3 -I "$3"', "sh", dest, cur.path, Quickshell.shellDir + "/bin/walls-index.py"])
+        toast.show(f, true)
+    }
+    // the shuffle pill: every press steps through Off, 15m, 30m, 1h, 3h, for the folder shown now
+    function cycleRotate() {
+        const k = everyOpts.indexOf(Ui.cfg.rotateEvery)
+        Ui.cfg.rotateEvery = everyOpts[(k + 1) % everyOpts.length]
+        Ui.cfg.rotateFolder = folder
     }
     function setFilter(f) { filter = (filter === f && f !== "all") ? "all" : f; refilter(true) }
     function step(n) { target = Math.max(0, Math.min(list.length - 1, Math.round(target) + n)) }
@@ -132,6 +157,8 @@ ShellRoot {
         function search(q: string): void { search.text = q }
         function filter(f: string): void { root.setFilter(f) }
         function apply(): void { root.apply() }
+        function folder(f: string): void { root.setFolder(f) }
+        function folders(): void { folderMenu.moving = false; folderMenu.open = !folderMenu.open }
     }
 
     // smooth glide toward the target card
@@ -161,7 +188,7 @@ ShellRoot {
             opacity: 0
             Component.onCompleted: opacity = 1
             states: State { when: stage.leaving; PropertyChanges { stage.opacity: 0 } }
-            Behavior on opacity { NumberAnimation { duration: 320; easing.type: Easing.InOutQuad } }
+            Behavior on opacity { NumberAnimation { duration: Theme.dur(320); easing.type: Easing.InOutQuad } }
 
             // ---- background: the current wallpaper, blurred, under a dark veil ----
             Rectangle { anchors.fill: parent; color: Theme.ink }
@@ -172,11 +199,11 @@ ShellRoot {
                 property string src: root.cur ? root.cur.thumb : ""
                 property bool flip: false
                 onSrcChanged: { flip = !flip; (flip ? bgB : bgA).source = src }
-                Image { id: bgA; anchors.fill: parent; fillMode: Image.PreserveAspectCrop; opacity: bg.flip ? 0 : 1; Behavior on opacity { NumberAnimation { duration: 900; easing.type: Easing.InOutQuad } } }
-                Image { id: bgB; anchors.fill: parent; fillMode: Image.PreserveAspectCrop; opacity: bg.flip ? 1 : 0; Behavior on opacity { NumberAnimation { duration: 900; easing.type: Easing.InOutQuad } } }
+                Image { id: bgA; anchors.fill: parent; fillMode: Image.PreserveAspectCrop; opacity: bg.flip ? 0 : 1; Behavior on opacity { NumberAnimation { duration: Theme.dur(900); easing.type: Easing.InOutQuad } } }
+                Image { id: bgB; anchors.fill: parent; fillMode: Image.PreserveAspectCrop; opacity: bg.flip ? 1 : 0; Behavior on opacity { NumberAnimation { duration: Theme.dur(900); easing.type: Easing.InOutQuad } } }
                 layer.enabled: true
-                layer.effect: MultiEffect { blurEnabled: true; blur: 1; blurMax: 64; saturation: -0.2 }
-                opacity: 0.45
+                layer.effect: MultiEffect { blurEnabled: true; blur: 1; blurMax: 64; saturation: 0.25 }
+                opacity: 0.9
             }
             Shape {
                 anchors.fill: parent
@@ -186,8 +213,8 @@ ShellRoot {
                         centerX: win.width / 2; centerY: win.height / 2
                         centerRadius: Math.max(win.width, win.height) * 0.62
                         focalX: centerX; focalY: centerY
-                        GradientStop { position: 0; color: Theme.k(0.30) }
-                        GradientStop { position: 1; color: Theme.k(0.93) }
+                        GradientStop { position: 0; color: Theme.k(0.18) }
+                        GradientStop { position: 1; color: Theme.k(0.78) }
                     }
                     PathRectangle { width: win.width; height: win.height }
                 }
@@ -211,8 +238,8 @@ ShellRoot {
                 function pulse() { bumpAnim.restart() }
                 SequentialAnimation {
                     id: bumpAnim
-                    NumberAnimation { target: carousel; property: "bump"; to: 1.03; duration: 450; easing.type: Easing.InOutQuad }
-                    NumberAnimation { target: carousel; property: "bump"; to: 1; duration: 450; easing.type: Easing.InOutQuad }
+                    NumberAnimation { target: carousel; property: "bump"; to: 1.03; duration: Theme.dur(450); easing.type: Easing.InOutQuad }
+                    NumberAnimation { target: carousel; property: "bump"; to: 1; duration: Theme.dur(450); easing.type: Easing.InOutQuad }
                 }
                 readonly property real cx: width / 2
                 readonly property real cy: height * 0.47
@@ -281,7 +308,7 @@ ShellRoot {
                                 fillMode: Image.PreserveAspectCrop
                                 asynchronous: true
                                 opacity: status === Image.Ready ? 1 : 0
-                                Behavior on opacity { NumberAnimation { duration: 300 } }
+                                Behavior on opacity { NumberAnimation { duration: Theme.dur(300) } }
                             }
                             Rectangle { anchors.fill: parent; color: Theme.ink; opacity: Math.min(card.ad, 3) * 0.15 }
                         }
@@ -293,7 +320,7 @@ ShellRoot {
                             border.width: 2
                             border.color: Theme.cream
                             opacity: card.center ? 1 : 0
-                            Behavior on opacity { NumberAnimation { duration: 400; easing.type: Easing.OutCubic } }
+                            Behavior on opacity { NumberAnimation { duration: Theme.dur(400); easing.type: Easing.OutCubic } }
                         }
                         Rectangle {
                             visible: card.e && card.e.kind === "live"
@@ -309,7 +336,7 @@ ShellRoot {
                             width: hintRow.implicitWidth + 18; height: 24; radius: 8
                             color: Theme.cream
                             opacity: card.center && cardMa.containsMouse ? 1 : 0
-                            Behavior on opacity { NumberAnimation { duration: 300 } }
+                            Behavior on opacity { NumberAnimation { duration: Theme.dur(300) } }
                             Row { id: hintRow; anchors.centerIn: parent; spacing: 5
                                 Icon { name: "check"; dark: true; size: 12; anchors.verticalCenter: parent.verticalCenter }
                                 Text { text: "Apply"; color: Theme.ink; font.family: Theme.font; font.pixelSize: 11; font.weight: Font.DemiBold; renderType: Text.QtRendering; anchors.verticalCenter: parent.verticalCenter } }
@@ -347,10 +374,10 @@ ShellRoot {
                 }
                 ParallelAnimation {
                     id: anim
-                    NumberAnimation { target: flash; property: "r"; from: 0; to: Math.hypot(win.width, win.height) * 0.6; duration: 700; easing.type: Easing.InOutQuad }
+                    NumberAnimation { target: flash; property: "r"; from: 0; to: Math.hypot(win.width, win.height) * 0.6; duration: Theme.dur(700); easing.type: Easing.InOutQuad }
                     SequentialAnimation {
-                        NumberAnimation { target: flash; property: "opacity"; from: 0; to: 0.9; duration: 600; easing.type: Easing.InOutQuad }
-                        NumberAnimation { target: flash; property: "opacity"; to: 0; duration: 800; easing.type: Easing.InOutQuad }
+                        NumberAnimation { target: flash; property: "opacity"; from: 0; to: 0.9; duration: Theme.dur(600); easing.type: Easing.InOutQuad }
+                        NumberAnimation { target: flash; property: "opacity"; to: 0; duration: Theme.dur(800); easing.type: Easing.InOutQuad }
                     }
                 }
             }
@@ -360,8 +387,8 @@ ShellRoot {
                 id: topTray
                 y: 24
                 Rectangle {
-                    width: 230; height: 30; radius: 10
-                    color: Theme.c(0.06)
+                    width: 230; height: 32; radius: 12
+                    color: Theme.c(0.07)
                     anchors.verticalCenter: parent.verticalCenter
                     Icon { x: 10; name: "search"; size: 13; opacity: 0.6; anchors.verticalCenter: parent.verticalCenter }
                     TextInput {
@@ -379,11 +406,24 @@ ShellRoot {
                         Keys.onRightPressed: root.step(1)
                         Keys.onReturnPressed: root.apply()
                         Keys.onEnterPressed: root.apply()
-                        Keys.onEscapePressed: { if (text) text = ""; else root.close() }
+                        Keys.onEscapePressed: { if (folderMenu.open) folderMenu.open = false; else if (text) text = ""; else root.close() }
                         T { visible: !search.text; text: "Search"; dim: true; anchors.verticalCenter: parent.verticalCenter }
                     }
                     T { id: cnt; anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter; dim: true; small: true
                         text: (root.list.length ? root.ci + 1 : 0) + " / " + root.list.length }
+                }
+                Rectangle {
+                    id: folderBtn
+                    visible: root.folders.length > 0
+                    width: fRow.implicitWidth + 22; height: 32; radius: 12
+                    anchors.verticalCenter: parent.verticalCenter
+                    color: root.folder || (folderMenu.open && !folderMenu.moving) ? Theme.c(0.14) : fm.containsMouse ? Theme.c(0.09) : Theme.c(0.05)
+                    Behavior on color { ColorAnimation { duration: Theme.dur(150) } }
+                    Row { id: fRow; anchors.centerIn: parent; spacing: 7
+                        Icon { name: "folder"; size: 13; anchors.verticalCenter: parent.verticalCenter }
+                        T { text: root.folder || "Folders"; anchors.verticalCenter: parent.verticalCenter } }
+                    MouseArea { id: fm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                        onClicked: { folderMenu.moving = false; folderMenu.open = !folderMenu.open } }
                 }
                 Sep {}
                 IconBtn { size: 30; icon: "layout-grid"; tip: "All"; on: root.filter === "all"; onClicked: root.setFilter("all") }
@@ -405,14 +445,14 @@ ShellRoot {
                             color: "transparent"
                             border.width: 1.5; border.color: Theme.cream
                             opacity: dot.on ? 1 : 0
-                            Behavior on opacity { NumberAnimation { duration: 250 } }
+                            Behavior on opacity { NumberAnimation { duration: Theme.dur(250) } }
                         }
                         Rectangle {
                             anchors.centerIn: parent
                             width: 11; height: 11; radius: 5.5
                             color: dot.modelData[1]
                             scale: dm.containsMouse ? 1.25 : 1
-                            Behavior on scale { NumberAnimation { duration: 250; easing.type: Easing.OutCubic } }
+                            Behavior on scale { NumberAnimation { duration: Theme.dur(250); easing.type: Easing.OutCubic } }
                         }
                         MouseArea { id: dm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.setFilter(dot.modelData[0]) }
                     }
@@ -453,14 +493,29 @@ ShellRoot {
                             layer.enabled: true; layer.effect: MultiEffect { maskEnabled: true; maskSource: swMask } }
                 }
                 Sep {}
+                IconBtn { size: 30; tipUp: true; icon: "folder-input"; tip: "Move to folder"; on: folderMenu.open && folderMenu.moving
+                          onClicked: { folderMenu.moving = true; folderMenu.open = !(folderMenu.open && folderMenu.moving) || !folderMenu.open } }
+                Rectangle {
+                    readonly property bool on: Ui.cfg.rotateEvery > 0
+                    width: rotRow.implicitWidth + 20; height: 30; radius: 10
+                    anchors.verticalCenter: parent.verticalCenter
+                    color: on ? Theme.c(0.14) : rotMa.containsMouse ? Theme.c(0.08) : "transparent"
+                    Behavior on color { ColorAnimation { duration: Theme.dur(150) } }
+                    Behavior on width { NumberAnimation { duration: Theme.dur(250); easing.type: Easing.OutCubic } }
+                    Row { id: rotRow; anchors.centerIn: parent; spacing: 6
+                        Icon { name: "shuffle"; size: 14; anchors.verticalCenter: parent.verticalCenter }
+                        T { visible: parent.parent.on; anchors.verticalCenter: parent.verticalCenter
+                            text: root.everyText(Ui.cfg.rotateEvery) + (Ui.cfg.rotateFolder ? " · " + Ui.cfg.rotateFolder : "") } }
+                    MouseArea { id: rotMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.cycleRotate() }
+                }
                 IconBtn { size: 30; tipUp: true; icon: "heart"; tip: root.isFav(root.cur) ? "Unfavorite" : "Favorite"; on: root.isFav(root.cur); onClicked: root.toggleFav() }
                 Rectangle {
                     width: applyRow.implicitWidth + 24; height: 30; radius: 10
                     anchors.verticalCenter: parent.verticalCenter
                     color: am.containsMouse ? "#fffbe2" : Theme.cream
                     scale: am.pressed ? 0.96 : am.containsMouse ? 1.04 : 1
-                    Behavior on scale { NumberAnimation { duration: 250; easing.type: Easing.OutCubic } }
-                    Behavior on color { ColorAnimation { duration: 200 } }
+                    Behavior on scale { NumberAnimation { duration: Theme.dur(250); easing.type: Easing.OutCubic } }
+                    Behavior on color { ColorAnimation { duration: Theme.dur(200) } }
                     Row { id: applyRow; anchors.centerIn: parent; spacing: 6
                         Icon { name: "check"; dark: true; size: 13; anchors.verticalCenter: parent.verticalCenter }
                         Text { text: "Apply"; color: Theme.ink; font.family: Theme.font; font.pixelSize: 12; font.weight: Font.DemiBold; renderType: Text.QtRendering; anchors.verticalCenter: parent.verticalCenter } }
@@ -470,6 +525,16 @@ ShellRoot {
             Item { id: swMask; width: 16; height: 16; layer.enabled: true; visible: false
                    Rectangle { anchors.fill: parent; radius: 5 } }
 
+            PickFolders {
+                id: folderMenu
+                folders: root.folders
+                current: root.folder
+                x: moving ? botTray.x + botTray.width / 2 - width / 2 : topTray.x + folderBtn.x
+                y: moving ? botTray.y - height - 10 : topTray.y + topTray.height + 10
+                transformOrigin: moving ? Item.Bottom : Item.Top
+                onPicked: n => moving ? root.moveTo(n) : root.setFolder(n)
+            }
+
             // ---- toast ----
             Rectangle {
                 id: toast
@@ -478,11 +543,11 @@ ShellRoot {
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: topTray.y + topTray.height + 12
                 width: label.implicitWidth + 36; height: 34; radius: 14
-                color: Theme.ink
-                border.width: 1; border.color: Theme.c(0.18)
+                color: Qt.rgba(Theme.ink.r, Theme.ink.g, Theme.ink.b, 0.55)
+                border.width: 1; border.color: Theme.c(0.14)
                 opacity: 0
-                Behavior on opacity { NumberAnimation { duration: 600; easing.type: Easing.InOutQuad } }
-                Behavior on width { NumberAnimation { duration: 400; easing.type: Easing.OutCubic } }
+                Behavior on opacity { NumberAnimation { duration: Theme.dur(600); easing.type: Easing.InOutQuad } }
+                Behavior on width { NumberAnimation { duration: Theme.dur(400); easing.type: Easing.OutCubic } }
                 T { id: label; anchors.centerIn: parent }
                 Timer { id: hide; interval: 1800; onTriggered: toast.opacity = 0 }
             }

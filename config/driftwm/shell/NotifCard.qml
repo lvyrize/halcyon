@@ -9,12 +9,16 @@ Rectangle {
     height: implicitHeight
     radius: 12
     color: ma.containsMouse ? Theme.c(0.09) : Theme.c(0.05)
-    Behavior on color { ColorAnimation { duration: 200 } }
+    Behavior on color { ColorAnimation { duration: Theme.dur(200) } }
     MouseArea {
         id: ma
         anchors.fill: parent
         hoverEnabled: true
-        onClicked: { Notifs.open(nc.n); Ui.panel = "" }
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
+        onClicked: e => {
+            if (e.button === Qt.RightButton) { if (Ui.cfg.rightClickClose) nc.n.dismiss(); return }
+            Notifs.open(nc.n); Ui.panel = ""
+        }
     }
     Avatar { id: av; x: 10; y: 9; label: nc.n ? nc.n.appName : "" }
     Column {
@@ -46,7 +50,7 @@ Rectangle {
         name: "x"
         size: 13
         opacity: xm.containsMouse ? 0.9 : 0.35
-        Behavior on opacity { NumberAnimation { duration: 200 } }
+        Behavior on opacity { NumberAnimation { duration: Theme.dur(200) } }
         MouseArea {
             id: xm
             anchors.fill: parent

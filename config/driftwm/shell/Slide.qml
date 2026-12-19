@@ -21,7 +21,7 @@ Item {
             radius: 3
             color: Theme.accent
             width: s.v * parent.width
-            Behavior on width { enabled: !ma.pressed; NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+            Behavior on width { enabled: !ma.pressed; NumberAnimation { duration: Theme.dur(220); easing.type: Easing.OutCubic } }
         }
     }
     Rectangle {
@@ -32,7 +32,7 @@ Item {
         border.color: Theme.ink
         anchors.verticalCenter: parent.verticalCenter
         x: s.v * s.width - 8
-        Behavior on x { enabled: !ma.pressed; NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+        Behavior on x { enabled: !ma.pressed; NumberAnimation { duration: Theme.dur(220); easing.type: Easing.OutCubic } }
     }
     MouseArea {
         id: ma

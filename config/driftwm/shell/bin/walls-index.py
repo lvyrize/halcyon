@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Index ~/Pictures/Wallpapers for the picker: thumbnails + main color.
+Folders inside it (but not dithered/, the picker's own output) show up as folders in the picker.
 Writes ~/.cache/driftwm-walls/index.json. Only new/changed files are processed."""
 import colorsys, json, os, subprocess, sys
 from PIL import Image
@@ -53,25 +54,31 @@ def main():
     os.makedirs(CACHE, exist_ok=True)
     old = {}
     try:
-        old = {e["name"]: e for e in json.load(open(INDEX))}
+        old = {e["path"]: e for e in json.load(open(INDEX))}
     except Exception:
         pass
     out = []
-    for name in os.listdir(DIR):
-        p = os.path.join(DIR, name)
-        ext = os.path.splitext(name)[1].lower()
-        if not os.path.isfile(p) or ext not in PICS | VIDS:
-            continue
-        st = os.stat(p)
-        e = old.get(name)
-        if e and e.get("mtime") == int(st.st_mtime) and os.path.exists(e["thumb"]):
-            out.append(e); continue
-        video = ext in VIDS
-        t = os.path.join(CACHE, os.path.splitext(name)[0] + ".png")
-        if not thumb(p, t, video):
-            continue
-        out.append({"name": name, "path": p, "thumb": t, "kind": "live" if video else "picture",
-                    "color": color(t), "mtime": int(st.st_mtime)})
+    for top, dirs, files in os.walk(DIR):
+        rel = os.path.relpath(top, DIR)
+        rel = "" if rel == "." else rel
+        dirs[:] = sorted(d for d in dirs if not d.startswith(".") and not (rel == "" and d == "dithered"))
+        for name in files:
+            p = os.path.join(top, name)
+            ext = os.path.splitext(name)[1].lower()
+            if ext not in PICS | VIDS:
+                continue
+            st = os.stat(p)
+            e = old.get(p)
+            if e and e.get("mtime") == int(st.st_mtime) and os.path.exists(e["thumb"]):
+                e["folder"] = rel
+                out.append(e); continue
+            video = ext in VIDS
+            stem = os.path.splitext(name)[0]
+            t = os.path.join(CACHE, (rel.replace("/", "__") + "__" if rel else "") + stem + ".png")
+            if not thumb(p, t, video):
+                continue
+            out.append({"name": name, "path": p, "thumb": t, "kind": "live" if video else "picture",
+                        "color": color(t), "mtime": int(st.st_mtime), "folder": rel})
     out.sort(key=lambda e: -e["mtime"])
     tmp = INDEX + ".tmp"
     json.dump(out, open(tmp, "w"))

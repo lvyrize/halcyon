@@ -21,18 +21,13 @@ Singleton {
         } else if (list.length) {
             sel = (sel + dir + list.length) % list.length
         }
-        idle.restart()
     }
     function commit() {
         if (Ui.panel !== "switch") return
         const w = cur
         Ui.panel = ""
-        idle.stop()
         if (w) pick(w)
     }
-    function cancel() { idle.stop(); if (Ui.panel === "switch") Ui.panel = "" }
+    function cancel() { if (Ui.panel === "switch") Ui.panel = "" }
     function pick(w) { Spots.show(w) }
-
-    // if letting go of Alt never reaches us, choose after a moment without Tab presses
-    Timer { id: idle; interval: 1100; onTriggered: root.commit() }
 }

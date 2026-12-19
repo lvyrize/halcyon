@@ -35,7 +35,7 @@ PanelWindow {
                                  ["Emoji", "sparkles", "Search emoji by name"],
                                  ["Files", "folder-open", "Search files in your home folder"]]
     readonly property int rowH: 48
-    readonly property int visibleRows: 6
+    readonly property int visibleRows: Ui.cfg.launcherRows
     readonly property int emojiCols: 9
     readonly property int emojiCell: 63
     Component.onCompleted: { shown = true; intro.restart() }
@@ -47,7 +47,7 @@ PanelWindow {
 
     // rows slide in one after another when it opens or the list changes
     property real introT: 0
-    NumberAnimation { id: intro; target: lw; property: "introT"; from: 0; to: 1; duration: 520; easing.type: Easing.OutCubic }
+    NumberAnimation { id: intro; target: lw; property: "introT"; from: 0; to: 1; duration: Theme.dur(520); easing.type: Easing.OutCubic }
     function rowIn(i) { return Math.max(0, Math.min(1, introT * 1.6 - i * 0.09)) }
 
     // ---------- results ----------
@@ -132,7 +132,8 @@ PanelWindow {
         if (!r) return
         if (r.kind === "emoji") Quickshell.execDetached(["wl-copy", "--", r.key])
         else if (r.kind === "file") Ui.exec("xdg-open " + Launcher.quote(r.key))
-        else if (r.kind === "cmd") Ui.exec("kitty --hold sh -c " + Launcher.quote(r.key))
+        else if (r.kind === "cmd") Ui.exec(Launcher.term(r.key, true))
+        else if (r.kind === "web") Ui.exec("xdg-open " + Launcher.quote(r.key))
         else if (r.kind === "win") { const w = Spots._wins.find(x => String(x.id) === r.key); if (w) Spots.show(w) }
         else Launcher.run(r)
         if (r.kind !== "act" || ["lock", "suspend", "logout", "reboot", "poweroff", "walls", "guide"].includes(r.key)) Ui.panel = ""
@@ -157,7 +158,7 @@ PanelWindow {
         anchors.fill: parent
         color: Theme.k(0.28)
         opacity: lw.shown ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+        Behavior on opacity { NumberAnimation { duration: Theme.dur(220); easing.type: Easing.OutCubic } }
         MouseArea { anchors.fill: parent; onClicked: lw.close() }
     }
 
@@ -168,16 +169,16 @@ PanelWindow {
         readonly property int listH: lw.grid ? Math.min(Math.ceil(lw.count / lw.emojiCols), 5) * lw.emojiCell
                                              : Math.min(lw.count, lw.visibleRows) * lw.rowH
         readonly property int full: pad * 2 + head + (lw.count ? 10 + listH : (empty.visible ? 10 + 44 : 0)) + (lw.grid && lw.count ? 30 : 0)
-        width: lw.grid ? lw.emojiCols * lw.emojiCell + pad * 2 : 620
+        width: lw.grid ? lw.emojiCols * lw.emojiCell + pad * 2 : Ui.cfg.launcherWidth
         height: lw.shown ? full : 96
         x: Math.round((lw.width - width) / 2)
         y: Math.round(lw.height * 0.2)
         opacity: lw.shown ? 1 : 0
         scale: lw.shown ? 1 : 0.97
-        Behavior on height { NumberAnimation { duration: 320; easing.type: Easing.OutCubic } }
-        Behavior on width { NumberAnimation { duration: 320; easing.type: Easing.OutCubic } }
-        Behavior on opacity { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
-        Behavior on scale { NumberAnimation { duration: 320; easing.type: Easing.OutCubic } }
+        Behavior on height { NumberAnimation { duration: Theme.dur(320); easing.type: Easing.OutCubic } }
+        Behavior on width { NumberAnimation { duration: Theme.dur(320); easing.type: Easing.OutCubic } }
+        Behavior on opacity { NumberAnimation { duration: Theme.dur(200); easing.type: Easing.OutCubic } }
+        Behavior on scale { NumberAnimation { duration: Theme.dur(320); easing.type: Easing.OutCubic } }
 
         // soft shadow, drawn with a few faint layers (the shell draws without the GPU)
         Repeater {
@@ -193,7 +194,7 @@ PanelWindow {
         Rectangle {
             anchors.fill: parent
             radius: 26
-            color: Theme.ink
+            color: Theme.island
             border.width: 1
             border.color: Theme.c(0.12)
             clip: true
@@ -256,7 +257,7 @@ PanelWindow {
                     width: tabBar.tw; height: parent.height - 6
                     radius: 8
                     color: Theme.accent
-                    Behavior on x { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
+                    Behavior on x { NumberAnimation { duration: Theme.dur(300); easing.type: Easing.OutCubic } }
                 }
                 Repeater {
                     model: lw.tabs
@@ -276,7 +277,7 @@ PanelWindow {
                                 opacity: lw.tab === index ? 1 : 0.7
                                 font.family: Theme.font; font.pixelSize: 12; font.weight: Font.DemiBold
                                 renderType: Text.QtRendering
-                                Behavior on color { ColorAnimation { duration: 250 } }
+                                Behavior on color { ColorAnimation { duration: Theme.dur(250) } }
                             }
                         }
                         MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { lw.tab = index; input.forceActiveFocus() } }
@@ -293,7 +294,7 @@ PanelWindow {
                 contentHeight: lw.grid ? Math.ceil(lw.count / lw.emojiCols) * lw.emojiCell : lw.count * lw.rowH
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
-                Behavior on contentY { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+                Behavior on contentY { NumberAnimation { duration: Theme.dur(200); easing.type: Easing.OutCubic } }
 
                 // the highlight, sliding to the chosen row
                 Rectangle {
@@ -306,8 +307,8 @@ PanelWindow {
                     color: Theme.c(0.09)
                     border.width: 1; border.color: Theme.c(0.16)
                     opacity: lw.rowIn(0)
-                    Behavior on y { enabled: lw.keyNav; NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
-                    Behavior on x { enabled: lw.keyNav; NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                    Behavior on y { enabled: lw.keyNav; NumberAnimation { duration: Theme.dur(220); easing.type: Easing.OutCubic } }
+                    Behavior on x { enabled: lw.keyNav; NumberAnimation { duration: Theme.dur(220); easing.type: Easing.OutCubic } }
                 }
 
                 // rows
@@ -330,8 +331,8 @@ PanelWindow {
                                 x: 9 + (row.on ? 3 : 0); width: 34; height: 34; radius: 10
                                 anchors.verticalCenter: parent.verticalCenter
                                 color: row.on ? Theme.c(0.14) : Theme.c(0.06)
-                                Behavior on x { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
-                                Behavior on color { ColorAnimation { duration: 180 } }
+                                Behavior on x { NumberAnimation { duration: Theme.dur(220); easing.type: Easing.OutCubic } }
+                                Behavior on color { ColorAnimation { duration: Theme.dur(180) } }
                                 Rectangle { x: 2; y: parent.height; width: parent.width - 4; height: 2; radius: 1; color: Qt.rgba(0, 0, 0, 0.18) }
                                 IconImage { anchors.centerIn: parent; implicitSize: 22; visible: row.modelData.appIcon !== ""; source: row.modelData.appIcon; asynchronous: true }
                                 Icon { anchors.centerIn: parent; visible: row.modelData.appIcon === ""; name: row.modelData.icon; size: 16 }
@@ -393,7 +394,7 @@ PanelWindow {
                             anchors.centerIn: parent
                             text: em.modelData.key
                             font.pixelSize: lw.sel === em.index ? 32 : 28
-                            Behavior on font.pixelSize { NumberAnimation { duration: 160 } }
+                            Behavior on font.pixelSize { NumberAnimation { duration: Theme.dur(160) } }
                         }
                         MouseArea {
                             anchors.fill: parent

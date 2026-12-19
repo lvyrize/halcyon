@@ -1,4 +1,3 @@
-//@ pragma Env QT_QUICK_BACKEND=software
 // The lock screen, its own process so the dock can't take it down: qs -p lock.qml (bin/lock.sh).
 // DRIFT_LOCK_TEST=1 shows it in a normal window without locking, and closes after a few seconds.
 // If it ever gets stuck: Ctrl+Alt+F2, log in, and run  pkill -x -f "qs -p .*lock.qml"; WAYLAND_DISPLAY=wayland-1 swaylock
@@ -30,7 +29,9 @@ ShellRoot {
         if (pam.active && pam.responseRequired) { pam.respond(pending); pending = "" }
         else if (!pam.active && !pam.start()) { busy = false; err = "Couldn't check the password" }
     }
+    Component.onCompleted: if (!test) Sfx.play("lock")
     function unlock() {
+        Sfx.play("unlock")
         lock.locked = false
         quitSoon.start()
     }

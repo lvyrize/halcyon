@@ -12,7 +12,10 @@ Singleton {
     property string _pending: ""
 
     // [title, icon, words to match, action, needs the whole word]
-    readonly property var actions: [
+    readonly property var actions: allActions.filter(a => (a[3] !== "walls" || !Ui.plain)
+                                                         && (a[3] !== "guide" || !Ui.hypr || Ui.canSwitch)
+                                                         && (a[3] !== "serp" || Ui.serpSwitch !== ""))
+    readonly property var allActions: [
         ["Lock", "lock", "lock screen", "lock", false],
         ["Suspend", "moon", "suspend sleep", "suspend", false],
         ["Log out", "log-out", "log out logout exit quit", "logout", true],
@@ -23,7 +26,8 @@ Singleton {
         ["Clipboard", "clipboard", "clipboard history paste", "clip", false],
         ["Notifications", "bell", "notifications", "ntf", false],
         ["System", "activity", "system cpu memory bluetooth", "sys", false],
-        ["Welcome guide", "keyboard", "keys keybinds shortcuts help guide welcome", "guide", false]
+        ["Welcome guide", "keyboard", "keys keybinds shortcuts help guide welcome", "guide", false],
+        ["Switch to serpantinum", "panel-top", "serpantinum shell switch bar", "serp", false]
     ]
 
     function quote(a) { return "'" + String(a).replace(/'/g, "'\\''") + "'" }
@@ -58,7 +62,7 @@ Singleton {
     function search(text) {
         const q = text.trim().toLowerCase()
         const out = []
-        const used = counts.counts || {}
+        const used = Ui.cfg.smartSort ? counts.counts || {} : {}
 
         if (q === "") {
             // nothing typed: the apps you use most, then everything open
@@ -93,7 +97,21 @@ Singleton {
             if (hit) out.push({ kind: "act", key: a[3], title: a[0], sub: "System", icon: a[1], appIcon: "", score: a[4] ? 40 : 55 })
         }
         out.sort((a, b) => b.score - a.score)
+        // last: look it up on the web (Settings → Launcher)
+        const web = webUrl(text.trim())
+        if (web) out.push({ kind: "web", key: web, title: "Search the web", sub: text.trim(), icon: "search", appIcon: "", score: 0 })
         return out.slice(0, 40)
+    }
+
+    readonly property var engines: ({ duckduckgo: "https://duckduckgo.com/?q=", google: "https://www.google.com/search?q=",
+                                      brave: "https://search.brave.com/search?q=", startpage: "https://www.startpage.com/do/search?q=" })
+    function webUrl(t) { const e = engines[Ui.cfg.webSearch]; return e && t.length > 1 ? e + encodeURIComponent(t) : "" }
+    // the terminal from Settings, and how it runs a command
+    function term(cmd, hold) {
+        const t = (Ui.cfg.terminal || "kitty").trim()
+        const flag = /^(gnome-terminal|kgx|ptyxis)/.test(t) ? "--" : "-e"
+        return hold && /^kitty/.test(t) ? t + " --hold sh -c " + quote(cmd)
+             : t + " " + flag + " sh -c " + quote(hold ? cmd + "; printf '\\nPress Enter to close'; read _" : cmd)
     }
 
     function appScore(q, e) {
@@ -105,7 +123,7 @@ Singleton {
     // every app that matches, best first (the full-screen launcher's grid)
     function apps(text) {
         const q = text.trim().toLowerCase()
-        const used = counts.counts || {}
+        const used = Ui.cfg.smartSort ? counts.counts || {} : {}
         const out = []
         for (const e of DesktopEntries.applications.values) {
             if (e.noDisplay) continue
@@ -137,7 +155,7 @@ Singleton {
         c[e.id] = (c[e.id] || 0) + 1
         counts.counts = c
         let cmd = e.command.map(quote).join(" ")
-        if (e.runInTerminal) cmd = "kitty -e " + cmd
+        if (e.runInTerminal) cmd = term(cmd, false)
         if (e.workingDirectory) cmd = "cd " + quote(e.workingDirectory) + " && " + cmd
         // through the compositor, so the app gets the session's environment (not the shell's software renderer)
         Ui.exec(cmd)
@@ -163,6 +181,7 @@ Singleton {
             const a = r.key
             if (["lock", "suspend", "logout", "reboot", "poweroff"].includes(a)) Ui.power(a)
             else if (a === "walls") { Ui.panel = ""; Quickshell.execDetached([Quickshell.shellDir + "/bin/walls-toggle.sh"]) }
+            else if (a === "serp") Ui.toSerpantinum()
             else if (a === "guide") { Ui.panel = ""; Quickshell.execDetached([Quickshell.shellDir + "/bin/welcome.sh"]) }
             else Ui.panel = a
         }

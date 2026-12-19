@@ -19,7 +19,8 @@ PanelWindow {
     exclusiveZone: Theme.barHeight
     color: "transparent"
     WlrLayershell.namespace: "drift-shell"
-    WlrLayershell.layer: WlrLayer.Top
+    // Alt+Tab rises above a fullscreen game or video, so you can see where you're going
+    WlrLayershell.layer: Ui.panel === "switch" ? WlrLayer.Overlay : WlrLayer.Top
     // the clipboard and Alt+Tab take the keyboard right away, so you can type straight in
     WlrLayershell.keyboardFocus: ["clip", "switch"].includes(Ui.panel) ? WlrKeyboardFocus.Exclusive
                                : Ui.panel !== "" ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
@@ -41,6 +42,8 @@ PanelWindow {
     readonly property bool sidesShown: Ui.sides || dockHover.hovered || Ui.panel !== ""
     property bool armed: false
 
+    // Settings → Island → Buttons: the buttons either side of the clock, by name
+    function btns(list) { return String(list || "").split(",").map(k => k.trim()).filter(k => IslandBtns.all[k]) }
     function setVol(v) { if (sink && sink.audio) { sink.audio.muted = false; sink.audio.volume = Math.max(0, Math.min(1, v)) } }
     function nudge(d) { if (Ui.scrollVolume) setVol(vol + d) }
     function fmt(s) { s = Math.max(0, Math.floor(s)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0") }
@@ -48,8 +51,8 @@ PanelWindow {
     // open something through driftwm, so it gets the session's environment rather than the shell's
     function launch(args) { Ui.exec(args.map(Launcher.quote).join(" ")) }
     function osd() {
-        if (!armed || Ui.panel === "vol" || island.flash === "toast" || island.flash === "shot") return
-        island.flash = "osd"; tt.interval = 1600; tt.restart()
+        if (!armed || !Ui.cfg.osdVolume || Ui.panel === "vol" || island.flash === "toast" || island.flash === "shot") return
+        island.flash = "osd"; tt.interval = Ui.cfg.osdTime; tt.restart()
     }
     // Super+number messages: pinned, nothing on that number, opening…
     function spotFlash() {
@@ -83,6 +86,31 @@ PanelWindow {
 
     PwObjectTracker { objects: [win.sink, win.source].concat(win.streams, win.recorders).filter(o => o) }
     SystemClock { id: clock; precision: SystemClock.Seconds }
+    // Settings → Idle → Stay awake: also holds off any other idle daemon (hypridle)
+    IdleInhibitor { window: win; enabled: Ui.cfg.caffeine }
+
+    // Caps Lock and Num Lock, shown for a moment when they change (Settings → On-screen display).
+    // Read from the keyboard's LEDs, a few times a second, only while asked for.
+    property string ledCaps: ""
+    property string ledNum: ""
+    property var lockKey: ["", false]           // which one changed, and to what
+    Process {
+        running: Ui.cfg.osdCaps || Ui.cfg.osdNum
+        command: ["sh", "-c", "for k in capslock numlock; do set -- /sys/class/leds/*::$k; [ -e \"$1\" ] && echo \"$1/brightness\" || echo; done"]
+        stdout: StdioCollector { onStreamFinished: { const l = text.split("\n"); win.ledCaps = l[0] || ""; win.ledNum = l[1] || "" } }
+    }
+    Led { id: capsLed; want: Ui.cfg.osdCaps; path: win.ledCaps; onFlipped: on => win.lockFlash("Caps Lock", on) }
+    Led { id: numLed; want: Ui.cfg.osdNum; path: win.ledNum; onFlipped: on => win.lockFlash("Num Lock", on) }
+    Timer {
+        running: (Ui.cfg.osdCaps && win.ledCaps !== "") || (Ui.cfg.osdNum && win.ledNum !== "")
+        interval: 250; repeat: true
+        onTriggered: { capsLed.poll(); numLed.poll() }
+    }
+    function lockFlash(name, on) {
+        if (!armed || Ui.panel !== "" || island.flash === "toast" || island.flash === "shot") return
+        lockKey = [name, on]
+        island.flash = "keys"; tt.interval = Ui.cfg.osdTime; tt.restart()
+    }
     Timer { interval: 2500; running: true; onTriggered: win.armed = true }
     Timer { id: tt; onTriggered: island.flash = "" }
     Timer {
@@ -92,7 +120,7 @@ PanelWindow {
     }
     Connections {
         target: win.sink ? win.sink.audio : null
-        function onVolumeChanged() { win.osd() }
+        function onVolumeChanged() { win.osd(); if (win.armed) Sfx.play("volume") }
         function onMutedChanged() { win.osd() }
     }
     Connections {
@@ -103,12 +131,15 @@ PanelWindow {
         target: Notifs
         function onArrived(n) {
             if (Ui.panel === "ntf") return
-            island.toast = n; island.flash = "toast"; tt.interval = 5000; tt.restart()
+            island.toast = n; island.flash = "toast"
+            const ms = Notifs.timeout(n)
+            if (ms > 0) { tt.interval = ms; tt.restart() } else tt.stop()
         }
     }
     Connections {
         target: Ui
         function onShotTaken(p) {
+            Sfx.play("shot")
             island.shot = p
             island.shotThumb = "file://" + Quickshell.env("HOME") + "/.cache/driftwm-shell/shot.png?" + Date.now()
             if (Ui.panel !== "") Ui.panel = ""
@@ -130,8 +161,8 @@ PanelWindow {
 
     // ================= the dock =================
     // concave corners flaring into the screen edge, like serpantinum's dock
-    Fillet { width: win.fr; height: win.fr; x: island.x - win.fr; y: 0 }
-    Fillet { flip: true; width: win.fr; height: win.fr; x: island.x + island.width; y: 0 }
+    Fillet { fill: Theme.island; width: win.fr; height: win.fr; x: island.x - win.fr; y: 0 }
+    Fillet { fill: Theme.island; flip: true; width: win.fr; height: win.fr; x: island.x + island.width; y: 0 }
 
     Rectangle {
         id: island
@@ -146,11 +177,11 @@ PanelWindow {
                                      : Snap.recording ? "rec"
                                      : playing ? (expanded ? "player" : "media") : "idle"
         // what drops down under the strip (nothing for idle / media)
-        readonly property var page: ({ player: pPlayer, osd: pOsd, toast: pToast, spot: pSpot, shot: pShot, rec: pRec,
-                                       vol: pVol, sys: pSys, tray: pTray, settings: pSet, cal: pCal, ntf: pNtf,
+        readonly property var page: ({ player: pPlayer, osd: pOsd, keys: pKeys, toast: pToast, spot: pSpot, shot: pShot, rec: pRec,
+                                       vol: pVol, sys: pSys, tray: pTray, cal: pCal, ntf: pNtf,
                                        clip: pClip, switch: pSwitch })[mode] || null
-        readonly property real want: ({ player: 440, osd: 300, toast: 420, spot: Math.min(520, spotRow.implicitWidth + 30), shot: 420, rec: 300,
-                                        vol: 360, sys: 360, tray: 360, settings: 380, cal: 360, ntf: 380,
+        readonly property real want: ({ player: 440, osd: 300, keys: 260, toast: 420, spot: Math.min(520, spotRow.implicitWidth + 30), shot: 420, rec: 300,
+                                        vol: 360, sys: 360, tray: 360, cal: 360, ntf: 380,
                                         clip: 460,
                                         switch: Math.max(320, Switcher.list.length * 62 + 40) })[mode] || 0
         readonly property bool big: page !== null
@@ -160,18 +191,18 @@ PanelWindow {
         height: win.dockH + (page ? page.height + 2 : 0)
         x: Math.round((win.width - width) / 2)
         y: 0
-        color: Theme.ink
+        color: Theme.island
         clip: true
-        bottomLeftRadius: big ? 24 : 16
-        bottomRightRadius: big ? 24 : 16
+        bottomLeftRadius: big ? Theme.radius + 8 : Theme.radius
+        bottomRightRadius: big ? Theme.radius + 8 : Theme.radius
         focus: Ui.panel !== ""
         Keys.onEscapePressed: Ui.panel = ""
         HoverHandler { id: dockHover }
 
-        Behavior on width { NumberAnimation { duration: 620; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curve } }
-        Behavior on height { NumberAnimation { duration: 620; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curve } }
-        Behavior on bottomLeftRadius { NumberAnimation { duration: 620; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curve } }
-        Behavior on bottomRightRadius { NumberAnimation { duration: 620; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curve } }
+        Behavior on width { NumberAnimation { duration: Theme.dur(620); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curve } }
+        Behavior on height { NumberAnimation { duration: Theme.dur(620); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curve } }
+        Behavior on bottomLeftRadius { NumberAnimation { duration: Theme.dur(620); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curve } }
+        Behavior on bottomRightRadius { NumberAnimation { duration: Theme.dur(620); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curve } }
 
         Connections {
             target: Ui
@@ -201,8 +232,13 @@ PanelWindow {
         MouseArea {
             anchors.fill: parent
             cursorShape: island.mode === "toast" || island.mode === "osd" || island.mode === "spot" ? Qt.PointingHandCursor : Qt.ArrowCursor
-            onClicked: {
+            acceptedButtons: Qt.LeftButton | Qt.RightButton
+            onClicked: e => {
                 const m = island.mode
+                if (e.button === Qt.RightButton) {
+                    if (m === "toast") { island.flash = ""; if (Ui.cfg.rightClickClose && island.toast) island.toast.dismiss() }
+                    return
+                }
                 if (m === "toast") { island.flash = ""; Notifs.open(island.toast) }
                 else if (m === "osd") Ui.toggle("vol")
                 else if (m === "spot") island.flash = ""
@@ -216,24 +252,16 @@ PanelWindow {
             id: strip
             width: parent.width
             height: win.dockH
-            implicitWidth: Math.max(270, mid.width + 2 * 54 + 2 * 8 + 16)
+            implicitWidth: Math.max(Ui.cfg.islandWidth, mid.width + 2 * Math.max(leftBtns.width, rightBtns.width) + 2 * 8 + 16)
 
             Row {
+                id: leftBtns
                 x: 8
                 spacing: 2
                 anchors.verticalCenter: parent.verticalCenter
-                SidePill {
-                    icon: "layout-grid"
-                    on: Ui.panel === "tray" || Ui.panel === "sys"
-                    onClicked: Ui.toggle("tray")
-                    onScrolled: dy => win.nudge(dy > 0 ? 0.05 : -0.05)
-                }
-                SidePill {
-                    icon: win.muted ? "volume-x" : win.vol < 0.34 ? "volume-1" : "volume-2"
-                    on: Ui.panel === "vol"
-                    onClicked: Ui.toggle("vol")
-                    onRightClicked: if (win.sink) win.sink.audio.muted = !win.muted
-                    onScrolled: dy => win.nudge(dy > 0 ? 0.05 : -0.05)
+                Repeater {
+                    model: win.btns(Ui.cfg.leftButtons)
+                    IslandButton { required property string modelData; key: modelData; bar: win; playing: island.playing }
                 }
             }
 
@@ -247,20 +275,34 @@ PanelWindow {
                 readonly property string track: win.player ? win.player.trackTitle || "" : ""
                 onTrackChanged: if (media && Ui.trackTitle && track !== "") { titleShown = true; titleTimer.restart() }
                 onMediaChanged: if (!media) titleShown = false
-                Timer { id: titleTimer; interval: 4000; onTriggered: mid.titleShown = false }
+                Timer { id: titleTimer; interval: Ui.cfg.titleSeconds * 1000; onTriggered: mid.titleShown = false }
 
-                readonly property Item cur: !media ? restRow : titleShown ? titleRow : playRow
-                width: cur.implicitWidth + 20
+                // Hyprland: switching workspace swaps the clock for a row of dots for a moment
+                property bool wsShown: false
+                Timer { id: wsTimer; interval: Ui.cfg.wsTime; onTriggered: if (wsHover.hovered) restart(); else mid.wsShown = false }
+                Connections {
+                    target: Spots
+                    function onActiveWsChanged() {
+                        if (!Ui.hypr || Spots.activeWs <= 0) return
+                        if (wsRow.at <= 0 || !Ui.cfg.wsPill) { wsRow.at = Spots.activeWs; return }   // the first read: nothing moved
+                        mid.wsShown = true; wsTimer.restart(); wsMove.restart()
+                    }
+                }
+
+                readonly property Item base: !media ? restRow : titleShown ? titleRow : playRow
+                readonly property Item cur: wsShown ? wsRow : base
+                // the dots never make the dock narrower for their moment, only wider if they must
+                width: (wsShown ? Math.max(wsRow.implicitWidth, base.implicitWidth) : cur.implicitWidth) + 20
                 height: 28
                 clip: true
                 anchors.centerIn: parent
-                Behavior on width { NumberAnimation { duration: 620; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curve } }
+                Behavior on width { NumberAnimation { duration: Theme.dur(620); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curve } }
 
                 Rectangle {
                     anchors.fill: parent
                     radius: 14
                     color: (Ui.panel === "cal" && !mid.media) || island.mode === "player" ? Theme.c(0.1) : mma.containsMouse ? Theme.c(0.07) : Theme.c(0)
-                    Behavior on color { ColorAnimation { duration: 260; easing.type: Easing.OutCubic } }
+                    Behavior on color { ColorAnimation { duration: Theme.dur(260); easing.type: Easing.OutCubic } }
                 }
                 MouseArea {
                     id: mma
@@ -278,36 +320,12 @@ PanelWindow {
                 // at rest: the time; hovering swaps it for the date
                 Item {
                     id: restRow
-                    readonly property real wsW: wsDots.visible ? wsDots.width + 12 : 0
-                    implicitWidth: wsW + clockFace.width + (Shelf.running ? focusChip.width + 10 : 0)
+                    readonly property real wsW: 0
+                    implicitWidth: wsW + clockFace.width + (Shelf.running ? focusChip.width + 10 : 0) + (chipsRow.width > 0 ? chipsRow.width + 10 : 0)
                     implicitHeight: 20
                     anchors.centerIn: parent
                     opacity: mid.cur === restRow ? 1 : 0
-                    Behavior on opacity { NumberAnimation { duration: 380; easing.type: Easing.InOutQuad } }
-                    // Hyprland: a dot for each workspace with windows, a short bar for yours
-                    Row {
-                        id: wsDots
-                        visible: Ui.hypr && Spots.workspaces.length > 0
-                        anchors.verticalCenter: parent.verticalCenter
-                        spacing: 4
-                        Repeater {
-                            model: Spots.workspaces
-                            Item {
-                                id: wd
-                                required property int modelData
-                                readonly property bool here: modelData === Spots.activeWs
-                                width: here ? 16 : 6; height: 14
-                                Behavior on width { NumberAnimation { duration: 320; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curve } }
-                                Rectangle {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    width: parent.width; height: 6; radius: 3
-                                    color: wd.here ? Theme.cream : wdMa.containsMouse ? Theme.c(0.6) : Theme.c(0.3)
-                                    Behavior on color { ColorAnimation { duration: 200 } }
-                                }
-                                MouseArea { id: wdMa; anchors.fill: parent; anchors.margins: -2; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Spots.workspace(wd.modelData) }
-                            }
-                        }
-                    }
+                    Behavior on opacity { NumberAnimation { duration: Theme.dur(380); easing.type: Easing.InOutQuad } }
                     TimeDate { id: clockFace; x: restRow.wsW; anchors.verticalCenter: parent.verticalCenter; hover: mma.containsMouse; now: clock.date }
                     // the shelf's focus timer, while it runs
                     Rectangle {
@@ -333,6 +351,76 @@ PanelWindow {
                         }
                         MouseArea { id: chipMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { Shelf.tab = 2; Shelf.open = true } }
                     }
+                    // Settings → Island → Beside the clock
+                    Row {
+                        id: chipsRow
+                        x: restRow.wsW + clockFace.width + 10 + (Shelf.running ? focusChip.width + 6 : 0)
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: 6
+                        Repeater {
+                            model: String(Ui.cfg.chips || "").split(",").filter(k => k)
+                            IslandChip { required property string modelData; key: modelData }
+                        }
+                    }
+                }
+
+                // workspaces: a dot each (filled faintly if it has windows, a ring if empty) and a
+                // pill on yours. On a switch the pill's front edge runs ahead and the back one
+                // catches up, so it stretches across like a drop and snaps into the new dot.
+                Item {
+                    id: wsRow
+                    property int at: 0             // where the pill sits
+                    property int dir: 1            // which way it last moved
+                    readonly property real step: 15
+                    readonly property int count: Math.min(10, Math.max(Ui.cfg.wsDots, at, ...Spots.workspaces))
+                    implicitWidth: (count - 1) * step + 10
+                    implicitHeight: 20
+                    anchors.centerIn: parent
+                    opacity: mid.cur === wsRow ? 1 : 0
+                    visible: opacity > 0
+                    Behavior on opacity { NumberAnimation { duration: Theme.dur(380); easing.type: Easing.InOutQuad } }
+                    HoverHandler { id: wsHover }
+                    Component.onCompleted: at = Spots.activeWs
+                    // move a beat after the row starts fading in, so the stretch is seen
+                    Timer {
+                        id: wsMove
+                        interval: 110
+                        onTriggered: { const n = Spots.activeWs; wsRow.dir = n >= wsRow.at ? 1 : -1; wsRow.at = n }
+                    }
+                    Repeater {
+                        model: wsRow.count
+                        Rectangle {
+                            id: wsDot
+                            required property int index
+                            readonly property bool used: Spots.workspaces.includes(index + 1)
+                            x: 1 + index * wsRow.step
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 8; height: 8; radius: 4
+                            color: used ? Theme.c(wsDotMa.containsMouse ? 0.55 : 0.3) : "transparent"
+                            border.width: 1.5
+                            border.color: used ? Theme.c(0.55) : Theme.c(wsDotMa.containsMouse ? 0.6 : 0.35)
+                            MouseArea {
+                                id: wsDotMa
+                                anchors.fill: parent; anchors.margins: -3
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: Spots.workspace(wsDot.index + 1)
+                            }
+                        }
+                    }
+                    Rectangle {
+                        id: wsPill
+                        readonly property real to: Math.max(0, wsRow.at - 1) * wsRow.step
+                        property real lo: to                 // left edge
+                        property real hi: to + 10            // right edge
+                        Behavior on lo { NumberAnimation { duration: Theme.dur(wsRow.dir > 0 ? 440 : 200); easing.type: Easing.OutCubic } }
+                        Behavior on hi { NumberAnimation { duration: Theme.dur(wsRow.dir > 0 ? 200 : 440); easing.type: Easing.OutCubic } }
+                        x: lo
+                        width: hi - lo
+                        anchors.verticalCenter: parent.verticalCenter
+                        height: 10; radius: 5
+                        color: Theme.accent
+                    }
                 }
 
                 // playing: cover · 15:55 · wave (time stays centred)
@@ -341,7 +429,7 @@ PanelWindow {
                     anchors.centerIn: parent
                     spacing: 9
                     opacity: mid.cur === playRow ? 1 : 0
-                    Behavior on opacity { NumberAnimation { duration: 380; easing.type: Easing.InOutQuad } }
+                    Behavior on opacity { NumberAnimation { duration: Theme.dur(380); easing.type: Easing.InOutQuad } }
                     Item {
                         width: wave.implicitWidth; height: 20
                         anchors.verticalCenter: parent.verticalCenter
@@ -360,6 +448,10 @@ PanelWindow {
                     }
                     TimeDate { hover: mma.containsMouse; now: clock.date; anchors.verticalCenter: parent.verticalCenter }
                     Wave { id: wave; barHeight: 14; playing: island.playing; anchors.verticalCenter: parent.verticalCenter }
+                    Repeater {
+                        model: String(Ui.cfg.chips || "").split(",").filter(k => k)
+                        IslandChip { required property string modelData; key: modelData; anchors.verticalCenter: parent.verticalCenter }
+                    }
                 }
 
                 // new track: its title, briefly
@@ -368,38 +460,19 @@ PanelWindow {
                     anchors.centerIn: parent
                     spacing: 7
                     opacity: mid.cur === titleRow ? 1 : 0
-                    Behavior on opacity { NumberAnimation { duration: 380; easing.type: Easing.InOutQuad } }
+                    Behavior on opacity { NumberAnimation { duration: Theme.dur(380); easing.type: Easing.InOutQuad } }
                     T { bold: true; text: mid.track; width: Math.min(implicitWidth, 190); anchors.verticalCenter: parent.verticalCenter }
                 }
             }
 
             Row {
+                id: rightBtns
                 x: parent.width - 8 - width
                 spacing: 2
                 anchors.verticalCenter: parent.verticalCenter
-                SidePill {
-                    icon: "settings"
-                    on: Ui.panel === "settings"
-                    onClicked: Ui.toggle("settings")
-                    onScrolled: dy => win.nudge(dy > 0 ? 0.05 : -0.05)
-                }
-                Item {
-                    width: bell.width; height: bell.height
-                    anchors.verticalCenter: parent.verticalCenter
-                    SidePill {
-                        id: bell
-                        icon: Notifs.dnd ? "bell-off" : "bell"
-                        on: Ui.panel === "ntf"
-                        onClicked: Ui.toggle("ntf")
-                        onScrolled: dy => win.nudge(dy > 0 ? 0.05 : -0.05)
-                    }
-                    Rectangle {   // unread dot
-                        width: 5; height: 5; radius: 2.5
-                        x: bell.width - 9; y: 4
-                        color: bell.on ? Theme.accentText : Theme.accent
-                        opacity: Notifs.count > 0 ? 1 : 0
-                        Behavior on opacity { NumberAnimation { duration: 300 } }
-                    }
+                Repeater {
+                    model: win.btns(Ui.cfg.rightButtons)
+                    IslandButton { required property string modelData; key: modelData; bar: win; playing: island.playing }
                 }
             }
         }
@@ -494,6 +567,27 @@ PanelWindow {
             }
         }
 
+        // --- Caps Lock / Num Lock ---
+        Page {
+            id: pKeys
+            shown: island.mode === "keys"
+            width: island.width; pad: 0
+            y: win.dockH
+            Item {
+                width: parent.width; height: 40
+                Icon { x: 16; name: win.lockKey[0] === "Num Lock" ? "calculator" : "type"; size: 15; anchors.verticalCenter: parent.verticalCenter }
+                T { x: 44; anchors.verticalCenter: parent.verticalCenter; text: win.lockKey[0] }
+                Rectangle {
+                    anchors.right: parent.right; anchors.rightMargin: 12
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: onT.implicitWidth + 20; height: 22; radius: 11
+                    color: win.lockKey[1] ? Theme.accent : Theme.c(0.08)
+                    T { id: onT; anchors.centerIn: parent; bold: true; small: true; text: win.lockKey[1] ? "On" : "Off"
+                        color: win.lockKey[1] ? Theme.accentText : Theme.cream }
+                }
+            }
+        }
+
         // --- Super+number messages ---
         Page {
             id: pSpot
@@ -567,7 +661,6 @@ PanelWindow {
                     spacing: 6
                     Header {
                         title: "Sound"
-                        sub: win.streams.length ? win.streams.length + (win.streams.length === 1 ? " app" : " apps") : ""
                         IconBtn { icon: "volume-x"; on: win.muted; onClicked: if (win.sink) win.sink.audio.muted = !win.muted }
                     }
                     Item { width: 1; height: 4 }
@@ -598,6 +691,16 @@ PanelWindow {
                         onPicked: n => Pipewire.preferredDefaultAudioSource = n
                     }
                     Card {
+                        Toggle { text: "Equalizer"; on: Eq.on; onToggled: v => Ui.cfg.eqOn = v }
+                        Seg {
+                            visible: Eq.on
+                            options: [["Flat", "flat"], ["Bass", "bass"], ["Treble", "treble"], ["Vocal", "vocal"], ["Loud", "loud"]]
+                            value: Eq.preset_
+                            onPicked: v => Eq.preset(v)
+                        }
+                        EqBands { visible: Eq.on; width: parent.width }
+                    }
+                    Card {
                         T { dim: true; small: true; text: "Apps" }
                         T { visible: win.streams.length === 0; dim: true; text: "Nothing is playing" }
                         Repeater {
@@ -607,7 +710,7 @@ PanelWindow {
                     }
                     Card {
                         visible: win.recorders.length > 0
-                        T { dim: true; small: true; text: "Using the mic" }
+                        T { dim: true; small: true; text: "Mic" }
                         Repeater {
                             model: win.recorders
                             SoundApp { }
@@ -679,8 +782,8 @@ PanelWindow {
                     color: "#e5484d"
                     SequentialAnimation on opacity {
                         running: Snap.recording; loops: Animation.Infinite
-                        NumberAnimation { to: 0.35; duration: 900; easing.type: Easing.InOutQuad }
-                        NumberAnimation { to: 1; duration: 900; easing.type: Easing.InOutQuad }
+                        NumberAnimation { to: 0.35; duration: Theme.dur(900); easing.type: Easing.InOutQuad }
+                        NumberAnimation { to: 1; duration: Theme.dur(900); easing.type: Easing.InOutQuad }
                     }
                 }
                 T { x: 36; anchors.verticalCenter: parent.verticalCenter; bold: true; text: "Recording" }
@@ -887,7 +990,7 @@ PanelWindow {
                                 height: 64
                                 radius: 12
                                 color: tma.containsMouse ? Theme.c(0.08) : Theme.c(0)
-                                Behavior on color { ColorAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                                Behavior on color { ColorAnimation { duration: Theme.dur(220); easing.type: Easing.OutCubic } }
                                 // the app's own icon, rendered at its real size so it stays crisp
                                 IconImage {
                                     source: tt2.modelData.icon
@@ -945,7 +1048,7 @@ PanelWindow {
                                     anchors.fill: parent
                                     radius: 9
                                     color: mea.containsMouse && me.modelData.enabled ? Theme.c(0.08) : Theme.c(0)
-                                    Behavior on color { ColorAnimation { duration: 200; easing.type: Easing.OutCubic } }
+                                    Behavior on color { ColorAnimation { duration: Theme.dur(200); easing.type: Easing.OutCubic } }
                                     Icon {
                                         visible: me.checkable && me.modelData.checkState === Qt.Checked
                                         name: "check"; size: 13
@@ -984,262 +1087,6 @@ PanelWindow {
             }
         }
 
-        // --- panel: settings ---
-        Page {
-            id: pSet
-            shown: island.mode === "settings"
-            width: island.width
-            y: win.dockH
-            property string wall: ""
-            property string thumb: ""
-            onShownChanged: if (shown) wallGet.running = true
-            Process {
-                id: wallGet
-                // prints the wallpaper path, then a small 128x72 thumbnail of it (made once per
-                // picture version): loading the full 1920x1080 picture for a 64x36 thumbnail cost ~8 MB
-                command: ["sh", "-c", 'p=$({ head -1 "$HOME/.cache/driftwm-walls/current" 2>/dev/null || sed -n "s/^path = \\"\\(.*\\)\\".*# wallpaper$/\\1/p" "$HOME/.config/driftwm/config.toml"; } | head -1); echo "$p"; [ -f "$p" ] || exit 0; d=$HOME/.cache/driftwm-walls/thumbs; mkdir -p "$d"; t="$d/$(basename "${p%.*}").png"; [ "$t" -nt "$p" ] || magick "${p}[0]" -thumbnail 128x72^ -gravity center -extent 128x72 "$t"; echo "file://$t?$(stat -c %Y "$t")"']
-                stdout: StdioCollector {
-                    onStreamFinished: { const l = text.trim().split("\n"); pSet.wall = l[0] || ""; pSet.thumb = l[1] || "" }
-                }
-            }
-            Process {
-                id: asciiRun
-                property string size: "fine"
-                command: ["sh", "-c", 'ASCII_SIZE="$1" "$2/bin/walls-apply.sh" "$(cat "$HOME/.cache/driftwm-walls/source")" ascii', "sh", size, Quickshell.shellDir]
-                onExited: wallGet.running = true   // new thumbnail
-            }
-            // [key, label, foreground, background]
-            readonly property var presets: [
-                ["cream", "Cream", "#fdf5c9", "#0c0c0a"], ["paper", "Paper", "#16150f", "#fdf5c9"],
-                ["mono", "Mono", "#f0f0f0", "#0a0a0a"], ["sage", "Sage", "#d9e6c6", "#0e120c"],
-                ["gruvbox", "Gruvbox", "#ebdbb2", "#1d2021"], ["nord", "Nord", "#e5e9f0", "#2b303b"],
-                ["rose", "Rosé", "#e0def4", "#191724"]
-            ]
-
-            body: Component {
-                Column {
-                    spacing: 6
-                    Header {
-                        id: setHead
-                        title: "Settings"
-                        property bool power: false
-                        IconBtn {
-                            icon: "keyboard"; tip: "Welcome guide"
-                            onClicked: { Ui.panel = ""; Quickshell.execDetached([Quickshell.shellDir + "/bin/welcome.sh"]) }
-                        }
-                        IconBtn {
-                            icon: "power"; tip: setHead.power ? "Hide" : "Lock, restart, shut down"
-                            on: setHead.power
-                            onClicked: setHead.power = !setHead.power
-                        }
-                    }
-                    // lock, suspend, log out, restart, shut down (the last three ask twice)
-                    Item {
-                        width: parent.width
-                        height: setHead.power ? powerCard.implicitHeight : 0
-                        clip: height < powerCard.implicitHeight   // not once open, so the tooltips show
-                        z: 2
-                        opacity: setHead.power ? 1 : 0
-                        Behavior on height { NumberAnimation { duration: 380; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curve } }
-                        Behavior on opacity { NumberAnimation { duration: 260 } }
-                        Card {
-                            id: powerCard
-                            PowerRow {}
-                        }
-                    }
-
-                    // ---- theme ----
-                    T { small: true; dim: true; text: "Theme · " + (Ui.cfg.theme === "wallpaper" ? "From wallpaper" : (pSet.presets.find(p => p[0] === Ui.cfg.theme) || [0, "Cream"])[1]) }
-                    Row {
-                        spacing: 8
-                        // follow the wallpaper (matugen)
-                        Item {
-                            width: 30; height: 30
-                            Rectangle {
-                                anchors.fill: parent; radius: 15
-                                color: Theme.c(0.08)
-                                border.width: Ui.cfg.theme === "wallpaper" ? 2 : 0
-                                border.color: Theme.accent
-                                Icon { anchors.centerIn: parent; name: "sparkles"; size: 14 }
-                            }
-                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Ui.setTheme("wallpaper") }
-                        }
-                        Rectangle { width: 1; height: 18; color: Theme.c(0.14); anchors.verticalCenter: parent.verticalCenter }
-                        Repeater {
-                            model: pSet.presets
-                            Item {
-                                id: sw
-                                required property var modelData
-                                width: 30; height: 30
-                                Rectangle {   // ring when selected
-                                    anchors.fill: parent; radius: 15
-                                    color: "transparent"
-                                    border.width: 2
-                                    border.color: Theme.accent
-                                    opacity: Ui.cfg.theme === sw.modelData[0] ? 1 : swm.containsMouse ? 0.3 : 0
-                                    Behavior on opacity { NumberAnimation { duration: 250 } }
-                                }
-                                // half text colour, half background (a dot in a ring read as "selected")
-                                Item {
-                                    anchors.centerIn: parent
-                                    width: 22; height: 22
-                                    Rectangle { width: 11; height: 22; color: sw.modelData[2]; topLeftRadius: 11; bottomLeftRadius: 11 }
-                                    Rectangle { x: 11; width: 11; height: 22; color: sw.modelData[3]; topRightRadius: 11; bottomRightRadius: 11 }
-                                    Rectangle { anchors.fill: parent; radius: 11; color: "transparent"; border.width: 1; border.color: Theme.c(0.18) }
-                                }
-                                MouseArea { id: swm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Ui.setTheme(sw.modelData[0]) }
-                            }
-                        }
-                    }
-                    Column {
-                        visible: Ui.cfg.theme === "wallpaper"
-                        width: parent.width
-                        spacing: 4
-                        Seg {
-                            options: [["Dark", "dark"], ["Light", "light"]]
-                            value: Ui.cfg.themeMode
-                            onPicked: v => Ui.setTheme("wallpaper", v)
-                        }
-                        Seg {
-                            options: [["Tonal", "scheme-tonal-spot"], ["Vibrant", "scheme-vibrant"], ["Expressive", "scheme-expressive"], ["Neutral", "scheme-neutral"], ["Mono", "scheme-monochrome"]]
-                            value: Ui.cfg.themeScheme
-                            onPicked: v => Ui.setTheme("wallpaper", "", v)
-                        }
-                    }
-
-                    // ---- wallpaper ----
-                    Item { width: 1; height: 2 }
-                    T { small: true; dim: true; text: "Wallpaper" }
-                    Item {
-                        width: parent.width; height: 40
-                        RoundImage {
-                            id: wallThumb
-                            width: 64; height: 36; radius: 8
-                            anchors.verticalCenter: parent.verticalCenter
-                            source: pSet.thumb
-                        }
-                        T {
-                            x: 76; width: parent.width - 76 - chg.width - 8
-                            anchors.verticalCenter: parent.verticalCenter
-                            dim: true
-                            text: pSet.wall.split("/").pop()
-                        }
-                        SidePill {
-                            id: chg
-                            anchors.right: parent.right
-                            anchors.verticalCenter: parent.verticalCenter
-                            icon: "image"; text: "Change"
-                            onClicked: { Ui.panel = ""; Quickshell.execDetached([Quickshell.shellDir + "/bin/walls-toggle.sh"]) }
-                        }
-                    }
-                    // letter size, only while the wallpaper is an ASCII one
-                    Item {
-                        visible: /-ascii\.png$/.test(pSet.wall)
-                        width: parent.width; height: 30
-                        T {
-                            anchors.verticalCenter: parent.verticalCenter
-                            dim: true
-                            text: asciiRun.running ? "Converting…" : "Letter size"
-                        }
-                        Seg {
-                            anchors.right: parent.right
-                            anchors.verticalCenter: parent.verticalCenter
-                            options: [["Fine", "fine"], ["Small", "small"], ["Medium", "medium"], ["Large", "large"]]
-                            value: Ui.cfg.asciiSize
-                            onPicked: v => {
-                                if (v === Ui.cfg.asciiSize || asciiRun.running) return
-                                Ui.set("asciiSize", v)
-                                asciiRun.size = v
-                                asciiRun.running = true
-                            }
-                        }
-                    }
-
-                    // ---- windows: driftwm's canvas, or Hyprland (switching restarts your apps) ----
-                    Item { width: 1; height: 2 }
-                    Item {
-                        id: wmRow
-                        readonly property string now: Ui.hypr ? "hypr" : "drift"
-                        property string asked: ""          // picked, waiting for Switch
-                        width: parent.width; height: 30
-                        T { x: 2; anchors.verticalCenter: parent.verticalCenter; text: "Windows" }
-                        Seg {
-                            anchors.right: parent.right
-                            anchors.verticalCenter: parent.verticalCenter
-                            options: [["Drift", "drift"], ["Hyprland", "hypr"]]
-                            value: wmRow.asked || wmRow.now
-                            onPicked: v => wmRow.asked = v === wmRow.now ? "" : v
-                        }
-                    }
-                    Item {
-                        visible: wmRow.asked !== ""
-                        width: parent.width; height: 30
-                        T {
-                            x: 2; dim: true; anchors.verticalCenter: parent.verticalCenter
-                            text: Ui.canSwitch ? "Your apps close and reopen" : "Log in with driftwm-dotfiles to switch"
-                        }
-                        Row {
-                            anchors.right: parent.right
-                            anchors.verticalCenter: parent.verticalCenter
-                            spacing: 2
-                            SidePill { text: "Cancel"; onClicked: wmRow.asked = "" }
-                            SidePill {
-                                visible: Ui.canSwitch
-                                text: "Switch"; on: true
-                                onClicked: { Ui.setWm(wmRow.asked); wmRow.asked = "" }
-                            }
-                        }
-                    }
-                    T {
-                        visible: wmRow.asked === ""
-                        x: 2; small: true; dim: true
-                        text: Ui.hypr ? "Workspaces on Super+1–9, windows tile" : "One endless canvas, Super+1–9 apps"
-                    }
-
-                    // ---- dock ----
-                    Item { width: 1; height: 2 }
-                    T { small: true; dim: true; text: "Dock" }
-                    Toggle { text: "24-hour clock"; on: Ui.clock24; onToggled: v => Ui.set("clock24", v) }
-                    Toggle { text: "Music in the dock"; on: Ui.dockMusic; onToggled: v => Ui.set("dockMusic", v) }
-                    Toggle { text: "Song title on track change"; on: Ui.trackTitle; onToggled: v => Ui.set("trackTitle", v) }
-                    Toggle { text: "Scroll to change volume"; on: Ui.scrollVolume; onToggled: v => Ui.set("scrollVolume", v) }
-
-                    // ---- notifications ----
-                    Item { width: 1; height: 2 }
-                    T { small: true; dim: true; text: "Notifications" }
-                    Toggle { text: "Do not disturb"; on: Notifs.dnd; onToggled: v => Notifs.dnd = v }
-
-                    // ---- lock ----
-                    Item { width: 1; height: 2 }
-                    Item {
-                        width: parent.width; height: 30
-                        T { x: 2; anchors.verticalCenter: parent.verticalCenter; text: "Lock after" }
-                        Seg {
-                            anchors.right: parent.right
-                            anchors.verticalCenter: parent.verticalCenter
-                            options: [["5 min", "5"], ["10 min", "10"], ["30 min", "30"], ["Never", "0"]]
-                            value: String(Ui.cfg.lockAfter)
-                            onPicked: v => Ui.set("lockAfter", Number(v))
-                        }
-                    }
-                    Item {
-                        visible: !Ui.hypr                  // no zooming out on Hyprland
-                        width: parent.width; height: 30
-                        T { x: 2; anchors.verticalCenter: parent.verticalCenter; text: "Zoom-out labels" }
-                        Seg {
-                            anchors.right: parent.right
-                            anchors.verticalCenter: parent.verticalCenter
-                            options: [["Always", "always"], ["Super+Tab", "tab"], ["Never", "never"]]
-                            value: Ui.cfg.spotLabels
-                            onPicked: v => Ui.set("spotLabels", v)
-                        }
-                    }
-                    Toggle { text: "Shelf on the screen edges (Super+D)"; on: Ui.cfg.shelf; onToggled: v => Ui.set("shelf", v) }
-                    Toggle { visible: !Ui.hypr; text: "Top-left corner zooms out"; on: Ui.cfg.hotCorner; onToggled: v => Ui.set("hotCorner", v) }
-                }
-            }
-        }
-
         // --- panel: notifications ---
         Page {
             id: pNtf
@@ -1251,7 +1098,7 @@ PanelWindow {
                     spacing: 6
                     Header {
                         title: "Notifications"
-                        IconBtn { icon: "moon"; on: Notifs.dnd; onClicked: Notifs.dnd = !Notifs.dnd }
+                        IconBtn { icon: "moon"; on: Notifs.dnd; onClicked: Notifs.setDnd(!Notifs.dnd) }
                         IconBtn { icon: "trash-2"; onClicked: Notifs.clear() }
                     }
                     Item { width: 1; height: 4 }
@@ -1277,10 +1124,10 @@ PanelWindow {
                         verticalLayoutDirection: ListView.BottomToTop   // newest on top
                         model: Notifs.model
                         delegate: NotifCard {}
-                        remove: Transition { NumberAnimation { property: "opacity"; to: 0; duration: 250; easing.type: Easing.OutCubic } }
-                        displaced: Transition { NumberAnimation { property: "y"; duration: 350; easing.type: Easing.OutCubic } }
-                        add: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 300 } }
-                        Behavior on height { NumberAnimation { duration: 350; easing.type: Easing.OutCubic } }
+                        remove: Transition { NumberAnimation { property: "opacity"; to: 0; duration: Theme.dur(250); easing.type: Easing.OutCubic } }
+                        displaced: Transition { NumberAnimation { property: "y"; duration: Theme.dur(350); easing.type: Easing.OutCubic } }
+                        add: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Theme.dur(300) } }
+                        Behavior on height { NumberAnimation { duration: Theme.dur(350); easing.type: Easing.OutCubic } }
                     }
                 }
             }

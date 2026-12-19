@@ -37,7 +37,7 @@ Card {
                     anchors.bottom: parent.bottom
                     radius: 2
                     color: Theme.c(0.55)
-                    Behavior on height { NumberAnimation { duration: 400; easing.type: Easing.OutCubic } }
+                    Behavior on height { NumberAnimation { duration: Theme.dur(400); easing.type: Easing.OutCubic } }
                 }
             }
         }

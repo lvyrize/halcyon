@@ -4,12 +4,12 @@ import QtQuick
 Rectangle {
     default property alias content: row.data
     anchors.horizontalCenter: parent.horizontalCenter
-    width: row.implicitWidth + 10
-    height: 40
-    radius: 16
-    color: Theme.k(0.82)
+    width: row.implicitWidth + 16
+    height: 46
+    radius: 20
+    color: Qt.rgba(Theme.ink.r, Theme.ink.g, Theme.ink.b, 0.42)
     border.width: 1
-    border.color: Theme.c(0.13)
+    border.color: Theme.c(0.14)
     z: 200
     Row {
         id: row

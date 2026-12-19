@@ -146,20 +146,46 @@ Singleton {
         if (key !== _wkey) { _wkey = key; _wins = windows }
         renumber()
         // new windows: checked a moment later, once they have their real size and spot
-        if (_known === null) _known = {}
-        else for (const w of windows) if (!(w.id in _known) && !w.suspended && !w.is_widget) _newQ.push(w.id)
-        for (const w of windows) _known[w.id] = true
+        const first = _known === null
+        if (first) _known = {}
+        for (const w of windows) {
+            if (!first && !(w.id in _known) && !w.suspended && !w.is_widget) {
+                _newQ.push(w.id)
+                // big from the start (a size rule): move it now, not after the wait. Not a
+                // notification, though: some open big for a moment and then shrink.
+                if (isBig(w) && !isPopup(w) && w.title) unstack(w.id)
+            }
+            _known[w.id] = true
+        }
         if (_newQ.length) placeTimer.restart()
     }
 
-    // ---- a new app never opens on top of another one ----
-    // driftwm docks a new window beside the one you're in, but when no window is mostly on
-    // screen (zoomed in on part of one, or you clicked empty canvas) it opens dead centre,
-    // over whatever is there. Then move it into the nearest free space and fly to it.
+    // ---- where a new app opens ----
+    // driftwm opens every new window in the middle of the view (window_placement = "center").
+    // A small one (a tool, a dialog) stays there, on top of what you're doing. A big one, or a
+    // game, would cover the app you're in, so it moves into the nearest free space beside it
+    // (left or right first, so nothing docks above you and peeks in behind the dock) and the
+    // view flies to it. Notifications and other small windows (under ~45% of the screen either
+    // way) are never moved, even from a game.
     property var _known: null        // ids seen so far (null until the first update)
     property var _newQ: []
     readonly property real _started: Date.now()
     Timer { id: placeTimer; interval: 450; onTriggered: { const q = root._newQ; root._newQ = []; for (const id of q) root.unstack(id) } }
+    readonly property var _scr: Quickshell.screens.length ? Quickshell.screens[0] : null
+    function isGame(w) {
+        return /^steam_app_|^org\.vinegarhq\.Sober$|^gamescope$|\.exe$|^minecraft|^net\.minecraft|^factorio$|^genshin/i.test(w.app_id || "")
+    }
+    function isBig(w) {
+        const sw = _scr ? _scr.width : 1920, sh = _scr ? _scr.height : 1080
+        return w.size[0] > 0.72 * sw || w.size[1] > 0.8 * sh
+    }
+    // a toast, popup or notification (Steam's "friend joined" toasts, a game's own little
+    // windows): never moved aside, whatever app it comes from
+    function isPopup(w) {
+        if (/notif|toast|popup|tooltip|overlay/i.test((w.title || "") + " " + (w.app_id || ""))) return true
+        const sw = _scr ? _scr.width : 1920, sh = _scr ? _scr.height : 1080
+        return w.size[0] < 0.45 * sw || w.size[1] < 0.45 * sh
+    }
 
     function _rect(w) {
         return { l: w.position[0] - w.size[0] / 2, r: w.position[0] + w.size[0] / 2,
@@ -170,7 +196,8 @@ Singleton {
         const w = _wins.find(x => x.id === id)
         // not at login (restored apps go back to their own spots), not over a fullscreen game
         if (!w || w.suspended || w.is_widget || _full.length || overview || Date.now() - _started < 20000) return
-        if (w.size[0] < 200 || w.size[1] < 150) return
+        if (isPopup(w)) return                       // small or a notification: stays where it opened
+        if (!isBig(w) && !isGame(w)) return          // medium (a tool, a dialog): stays in the middle, on top
         const area = w.size[0] * w.size[1]
         const others = _wins.filter(o => o.id !== w.id && !o.is_widget && !(o.suspended && o.app_id === w.app_id))
         const me = _rect(w)
@@ -188,8 +215,9 @@ Singleton {
             const m = { l: c[0] - W / 2, r: c[0] + W / 2, b: c[1] - H / 2, t: c[1] + H / 2 }
             return !others.some(o => _hit(m, _rect(o), g - 1))
         }
-        const d = c => (c[0] - w.position[0]) ** 2 + (c[1] - w.position[1]) ** 2
-        const best = spots.filter(free).sort((a, b) => d(a) - d(b))[0]
+        // above/below only when nothing is free to the sides (index 2 and 3 of each group)
+        const d = (c, i) => (c[0] - w.position[0]) ** 2 + (c[1] - w.position[1]) ** 2 + (i % 4 >= 2 ? 1e12 : 0)
+        const best = spots.map((c, i) => [c, d(c, i)]).filter(p => free(p[0])).sort((a, b) => a[1] - b[1]).map(p => p[0])[0]
         if (!best) return
         const x = Math.round(best[0]), y = Math.round(best[1])
         Quickshell.execDetached(["sh", "-c",
@@ -245,7 +273,7 @@ Singleton {
     }
     function show(w) {
         if (Ui.hypr) {                      // Hyprland goes to the window's workspace itself
-            Hyprland.dispatch('hl.dsp.focus({ window = "address:' + w.address + '" })')
+            Ui.hdsp('hl.dsp.focus({ window = "address:' + w.address + '" })', "focuswindow address:" + w.address)
             return
         }
         // a fullscreen window (or one about to be again, see parse) needs no camera: a camera
@@ -343,8 +371,9 @@ Singleton {
 
     // ---- Hyprland ----
     property var workspaces: []       // workspaces with windows on them, and the one you're on
-    property int activeWs: 0
-    function workspace(n) { Hyprland.dispatch("hl.dsp.focus({ workspace = " + Number(n) + " })") }
+    // straight from Hyprland's event socket, so the dock's workspace pill moves at once
+    readonly property int activeWs: Ui.hypr && Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : 0
+    function workspace(n) { Ui.hdsp("hl.dsp.focus({ workspace = " + Number(n) + " })", "workspace " + Number(n)) }
     // any event (a window opened, closed, moved, got focus, a workspace changed): read the
     // windows again, a moment later so a burst of events is one read
     Connections {
@@ -370,7 +399,6 @@ Singleton {
         const shown = (j.m || []).map(m => m.activeWorkspace ? m.activeWorkspace.id : 0)
         const aw = mon.activeWorkspace ? mon.activeWorkspace.id : 0
         const used = [...new Set((j.c || []).map(c => c.workspace ? c.workspace.id : 0).concat([aw]))].filter(k => k > 0).sort((a, b) => a - b)
-        if (aw !== activeWs) activeWs = aw
         if (used.join() !== workspaces.join()) workspaces = used
         const windows = (j.c || []).filter(c => c.mapped !== false && !c.hidden && (c.class || c.initialClass))
             .sort((a, b) => a.focusHistoryID - b.focusHistoryID)

@@ -9,10 +9,42 @@ import Quickshell.Io
 // everything, like Super+Tab.
 Singleton {
     id: root
-    property bool open: false
+    property bool open: false            // the wide panel is out (not just the rail)
     property bool pinned: false          // stays out until you close it
-    property int tab: 0                  // 0 map, 1 notes, 2 timer
+    property bool byKey: false           // opened from the keyboard (Super+D): takes the keyboard
+    property int tab: 0                  // index into tabs
+    // [icon, name, key]: the rail's tabs, top to bottom
+    readonly property var tabs: [["map", "Map", "map"], ["sticky-note", "Note", "note"], ["timer", "Timer", "timer"],
+                                 ["calculator", "Calc", "calc"], ["cpu", "System", "system"]]
     function toggle() { open = !open }
+    // bring it out at an edge (left, right, top, bottom); wide = with the panel open
+    signal outAt(string side, bool wide)
+    function openTab(key) {
+        const i = tabs.findIndex(t => t[2] === key)
+        tab = Math.max(0, i)
+        open = true
+    }
+
+    // ---- calculator (qalc) ----
+    property string expr: ""
+    property string answer: ""           // live result of expr
+    property var history: []             // [{ e, r }], newest first
+    function calc(e) { expr = e; if (e.trim() === "") { answer = ""; return } calcT.restart() }
+    function commit() {
+        if (expr.trim() === "" || answer === "") return
+        history = [{ e: expr, r: answer }].concat(history.filter(h => h.e !== expr)).slice(0, 12)
+        expr = answer; answer = ""
+    }
+    Timer { id: calcT; interval: 90; onTriggered: { qalc.command = ["qalc", "-t", "-s", "decimal comma off", root.expr]; qalc.running = true } }
+    Process {
+        id: qalc
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const t = text.trim().split("\n").pop() || ""
+                root.answer = /error|warning/i.test(t) || t === root.expr.trim() ? "" : t
+            }
+        }
+    }
 
     // ---- focus timer ----
     property int total: 25 * 60          // seconds

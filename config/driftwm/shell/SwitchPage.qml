@@ -41,7 +41,7 @@ FocusScope {
                         anchors.fill: parent
                         radius: 16
                         color: cell.on ? Theme.c(0.12) : cma.containsMouse ? Theme.c(0.06) : Theme.c(0)
-                        Behavior on color { ColorAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                        Behavior on color { ColorAnimation { duration: Theme.dur(220); easing.type: Easing.OutCubic } }
                     }
                     IconImage {
                         id: ic
@@ -50,7 +50,7 @@ FocusScope {
                         source: Launcher.appIcon(cell.modelData.app_id)
                         asynchronous: true
                         scale: cell.on ? 1.08 : 1
-                        Behavior on scale { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
+                        Behavior on scale { NumberAnimation { duration: Theme.dur(300); easing.type: Easing.OutCubic } }
                     }
                     Avatar {
                         visible: ic.source == ""

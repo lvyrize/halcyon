@@ -17,7 +17,7 @@ import subprocess
 import time
 
 RUN = os.environ.get("XDG_RUNTIME_DIR", "/tmp")
-LIST = os.path.join(RUN, "driftwm-dotfiles-apps.json")
+LIST = os.path.join(RUN, "driftwood-apps.json")
 SHELL = os.environ.get("DRIFT_SHELL") or os.path.expanduser("~/.config/driftwm/shell")
 HYPR = bool(os.environ.get("HYPRLAND_INSTANCE_SIGNATURE")) and os.environ.get("XDG_CURRENT_DESKTOP") == "Hyprland"
 # opened by the session's own autostart, or games: never reopened

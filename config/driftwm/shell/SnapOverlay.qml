@@ -76,7 +76,7 @@ PanelWindow {
         anchors.fill: parent
         opacity: 0
         Component.onCompleted: opacity = 1
-        Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+        Behavior on opacity { NumberAnimation { duration: Theme.dur(220); easing.type: Easing.OutCubic } }
         readonly property color c: Qt.rgba(0, 0, 0, ov.picker ? 0.18 : ov.hole ? 0.55 : 0.4)
         readonly property real hx: ov.hole ? ov.hole.x : 0
         readonly property real hy: ov.hole ? ov.hole.y : 0
@@ -153,10 +153,11 @@ PanelWindow {
                 const s = ov.sel
                 ov.dragging = false
                 if (!s || s.w < 4 || s.h < 4) { ov.sel = null; return }
-                if (ov.photo) ov.finish(s)          // a photo is taken when you let go
+                if (ov.photo && Ui.cfg.shotRelease) ov.finish(s)   // a photo is taken when you let go
+                                                                  // (or waits for Enter: Settings → Screenshot)
             } else {
                 const w = ov.winAt(m.x, m.y) || ov.full
-                if (ov.photo) ov.finish(w)
+                if (ov.photo && Ui.cfg.shotRelease) ov.finish(w)
                 else { ov.sel = ov.clip(w); ov.hov = null }   // a recording waits for the button
             }
         }
@@ -235,7 +236,7 @@ PanelWindow {
         width: card.width; height: card.height
         opacity: veil.opacity * (ov.dragging || ov.sel || ov.picker || near ? 0 : 1)
         visible: opacity > 0
-        Behavior on opacity { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
+        Behavior on opacity { NumberAnimation { duration: Theme.dur(240); easing.type: Easing.OutCubic } }
         Rectangle {
             id: card
             width: Math.max(big.implicitWidth, sub.implicitWidth) + 56
@@ -276,13 +277,13 @@ PanelWindow {
         width: box.width; height: box.height
         x: r ? Math.max(16, Math.min(ov.width - width - 16, r.x + r.w / 2 - width / 2)) : Math.round((ov.width - width) / 2)
         y: !r ? ov.height - height - 36 : below ? r.y + r.h + 24 : aboveFits ? r.y - height - 24 : ov.height - height - 36
-        Behavior on x { NumberAnimation { duration: 420; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curve } }
-        Behavior on y { NumberAnimation { duration: 420; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curve } }
+        Behavior on x { NumberAnimation { duration: Theme.dur(420); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curve } }
+        Behavior on y { NumberAnimation { duration: Theme.dur(420); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curve } }
         opacity: ov.dragging ? 0 : veil.opacity
         visible: opacity > 0
-        Behavior on opacity { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+        Behavior on opacity { NumberAnimation { duration: Theme.dur(200); easing.type: Easing.OutCubic } }
         // slides up into place when it opens
-        transform: Translate { id: rise; y: 24; Component.onCompleted: y = 0; Behavior on y { NumberAnimation { duration: 460; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curve } } }
+        transform: Translate { id: rise; y: 24; Component.onCompleted: y = 0; Behavior on y { NumberAnimation { duration: Theme.dur(460); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curve } } }
 
         Shadow { radius: 26 }
         Rectangle {
@@ -292,7 +293,7 @@ PanelWindow {
             radius: 26
             color: Theme.ink
             border.width: 1; border.color: Theme.c(0.12)
-            Behavior on width { NumberAnimation { duration: 320; easing.type: Easing.OutCubic } }
+            Behavior on width { NumberAnimation { duration: Theme.dur(320); easing.type: Easing.OutCubic } }
             MouseArea { id: barMa; anchors.fill: parent; hoverEnabled: true }   // the toolbar isn't part of the picture
 
             Column {
@@ -315,8 +316,8 @@ PanelWindow {
                             x: 3 + (ov.photo ? 0 : seg.tw); y: 3
                             width: seg.tw; height: 30; radius: 9
                             color: ov.photo ? Theme.accent : ov.mark
-                            Behavior on x { NumberAnimation { duration: 320; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curve } }
-                            Behavior on color { ColorAnimation { duration: 260 } }
+                            Behavior on x { NumberAnimation { duration: Theme.dur(320); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curve } }
+                            Behavior on color { ColorAnimation { duration: Theme.dur(260) } }
                         }
                         Repeater {
                             model: [["photo", "camera", "Photo"], ["video", "video", "Video"]]
@@ -386,7 +387,7 @@ PanelWindow {
                         width: 36; height: 36; radius: 12
                         anchors.verticalCenter: parent.verticalCenter
                         color: xa.containsMouse ? "#e5484d" : Theme.c(0.07)
-                        Behavior on color { ColorAnimation { duration: 200 } }
+                        Behavior on color { ColorAnimation { duration: Theme.dur(200) } }
                         Icon { anchors.centerIn: parent; name: "x"; size: 15 }
                         MouseArea { id: xa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Snap.cancel() }
                     }
@@ -409,7 +410,7 @@ PanelWindow {
                                 height: 2; radius: 1
                                 width: shut.containsMouse ? parent.len : 0
                                 x: index ? 0 : parent.len - width
-                                Behavior on width { NumberAnimation { duration: 380; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curve } }
+                                Behavior on width { NumberAnimation { duration: Theme.dur(380); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curve } }
                                 gradient: Gradient {
                                     orientation: Gradient.Horizontal
                                     GradientStop { position: 0; color: index ? ov.mark : "transparent" }
@@ -425,16 +426,16 @@ PanelWindow {
                         color: "transparent"
                         border.width: 2
                         border.color: shut.containsMouse ? ov.mark : Theme.c(0.3)
-                        Behavior on border.color { ColorAnimation { duration: 220 } }
+                        Behavior on border.color { ColorAnimation { duration: Theme.dur(220) } }
                         Rectangle {
                             anchors.centerIn: parent
                             readonly property real d: ov.photo ? 42 : 40
                             width: shut.pressed ? d - 6 : d; height: width
                             radius: ov.photo ? width / 2 : (ov.sel ? 10 : width / 2)
                             color: ov.mark
-                            Behavior on width { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
-                            Behavior on radius { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
-                            Behavior on color { ColorAnimation { duration: 260 } }
+                            Behavior on width { NumberAnimation { duration: Theme.dur(160); easing.type: Easing.OutCubic } }
+                            Behavior on radius { NumberAnimation { duration: Theme.dur(260); easing.type: Easing.OutCubic } }
+                            Behavior on color { ColorAnimation { duration: Theme.dur(260) } }
                             Icon {
                                 anchors.centerIn: parent
                                 visible: ov.photo

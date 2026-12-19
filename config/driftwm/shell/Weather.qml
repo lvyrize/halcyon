@@ -3,7 +3,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// wttr.in, located by IP, refreshed every 30 minutes
+// wttr.in: your city or found by IP, in °C or °F, every so many minutes (Settings → Weather)
 Singleton {
     id: root
     property string temp: "--"
@@ -28,17 +28,22 @@ Singleton {
     function parse(text) {
         let j; try { j = JSON.parse(text) } catch (e) { return }
         const cc = j.current_condition[0], d = j.weather
-        temp = String(Math.round(+cc.temp_C)); feels = String(Math.round(+cc.FeelsLikeC))
+        const f = Ui.cfg.weatherUnit === "imperial", u = f ? "F" : "C"
+        temp = String(Math.round(+cc["temp_" + u])); feels = String(Math.round(+cc["FeelsLike" + u]))
         desc = cc.weatherDesc[0].value.trim()
-        low = String(Math.round(+d[0].mintempC)); high = String(Math.round(+d[0].maxtempC))
+        low = String(Math.round(+d[0]["mintemp" + u])); high = String(Math.round(+d[0]["maxtemp" + u]))
         icon = iconFor(cc.weatherCode, new Date().getHours())
-        next = d.slice(1, 3).map(w => Qt.formatDate(new Date(w.date + "T12:00"), "ddd") + " " + Math.round(+w.avgtempC) + "°").join(" · ")
+        next = d.slice(1, 3).map(w => Qt.formatDate(new Date(w.date + "T12:00"), "ddd") + " " + Math.round(+w["avgtemp" + u]) + "°").join(" · ")
     }
 
     Process {
         id: p
-        command: ["curl", "-sf", "--max-time", "15", "https://wttr.in/?format=j1"]
+        command: ["curl", "-sf", "--max-time", "15", "https://wttr.in/" + encodeURIComponent(Ui.cfg.weatherCity.trim().replace(/ /g, "+")).replace(/%2B/g, "+") + "?format=j1"]
         stdout: StdioCollector { onStreamFinished: root.parse(text) }
     }
-    Timer { interval: 1800000; running: true; repeat: true; triggeredOnStart: true; onTriggered: p.running = true }
+    Timer { id: every; interval: Math.max(10, Ui.cfg.weatherEvery) * 60000; running: true; repeat: true; triggeredOnStart: true; onTriggered: p.running = true }
+    // a new city or unit: fetch again soon (not on every key typed)
+    readonly property string where: Ui.cfg.weatherCity + Ui.cfg.weatherUnit
+    onWhereChanged: again.restart()
+    Timer { id: again; interval: 1500; onTriggered: { p.running = false; p.running = true } }
 }

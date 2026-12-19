@@ -30,7 +30,7 @@ Card {
             height: 22
             radius: 8
             color: (c.open || pma.containsMouse) && c.choice ? Theme.c(0.08) : Theme.c(0)
-            Behavior on color { ColorAnimation { duration: 200; easing.type: Easing.OutCubic } }
+            Behavior on color { ColorAnimation { duration: Theme.dur(200); easing.type: Easing.OutCubic } }
             Row {
                 id: nameRow
                 anchors.verticalCenter: parent.verticalCenter
@@ -51,7 +51,7 @@ Card {
                     size: 12
                     opacity: 0.6
                     rotation: c.open ? -90 : 90
-                    Behavior on rotation { NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
+                    Behavior on rotation { NumberAnimation { duration: Theme.dur(280); easing.type: Easing.OutCubic } }
                     anchors.verticalCenter: parent.verticalCenter
                 }
             }
@@ -73,7 +73,7 @@ Card {
             width: 22; height: 22; radius: 7
             anchors.verticalCenter: parent.verticalCenter
             color: c.muted ? Theme.c(0.12) : mma.containsMouse ? Theme.c(0.08) : Theme.c(0)
-            Behavior on color { ColorAnimation { duration: 200; easing.type: Easing.OutCubic } }
+            Behavior on color { ColorAnimation { duration: Theme.dur(200); easing.type: Easing.OutCubic } }
             Icon { anchors.centerIn: parent; name: c.muted ? c.mutedIcon : c.icon; size: 14 }
             MouseArea { id: mma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: c.muteToggled() }
         }

@@ -21,7 +21,7 @@ Rectangle {
         fillMode: Image.PreserveAspectCrop
         asynchronous: true
         opacity: status === Image.Ready ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: 600; easing.type: Easing.InOutQuad } }
+        Behavior on opacity { NumberAnimation { duration: Theme.dur(600); easing.type: Easing.InOutQuad } }
     }
     Rectangle { anchors.fill: parent; color: Theme.k(0.55) }
 
@@ -33,7 +33,7 @@ Rectangle {
         spacing: 4
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
-            text: Qt.formatTime(clock.date, "HH:mm")
+            text: Qt.formatTime(clock.date, Ui.clock24 ? "HH:mm" : "h:mm")
             color: Theme.cream
             font.family: Theme.font
             font.pixelSize: 128
@@ -49,6 +49,17 @@ Rectangle {
         }
     }
 
+    // your picture (Settings → General → Profile picture), over the password
+    Rectangle {
+        visible: Ui.cfg.avatar !== ""
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: pill.y - height - 26
+        width: 96; height: 96; radius: 48
+        color: Theme.ink
+        border.width: 2; border.color: Theme.c(0.18)
+        RoundImage { anchors.fill: parent; anchors.margins: 3; radius: width / 2; source: Ui.cfg.avatar ? "file://" + Ui.cfg.avatar : "" }
+    }
+
     // the password pill, a black capsule like the dock
     Rectangle {
         id: pill
@@ -60,7 +71,7 @@ Rectangle {
         color: Theme.ink
         border.width: 1
         border.color: face.err !== "" ? Theme.accent : Theme.c(0.12)
-        Behavior on border.color { ColorAnimation { duration: 300 } }
+        Behavior on border.color { ColorAnimation { duration: Theme.dur(300) } }
 
         Icon { x: 20; name: "lock"; size: 16; opacity: 0.7; anchors.verticalCenter: parent.verticalCenter }
         T {
@@ -74,7 +85,7 @@ Rectangle {
             anchors.centerIn: parent
             spacing: 7
             opacity: face.busy ? 0.4 : 1
-            Behavior on opacity { NumberAnimation { duration: 400; easing.type: Easing.InOutQuad } }
+            Behavior on opacity { NumberAnimation { duration: Theme.dur(400); easing.type: Easing.InOutQuad } }
             Repeater {
                 model: Math.min(input.text.length, 20)
                 Rectangle {
@@ -82,7 +93,7 @@ Rectangle {
                     color: Theme.cream
                     opacity: 0
                     Component.onCompleted: opacity = 1
-                    Behavior on opacity { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+                    Behavior on opacity { NumberAnimation { duration: Theme.dur(200); easing.type: Easing.OutCubic } }
                 }
             }
         }
@@ -102,7 +113,7 @@ Rectangle {
     }
 
     T {
-        visible: face.playing !== ""
+        visible: face.playing !== "" && Ui.cfg.lockMusic
         anchors.horizontalCenter: parent.horizontalCenter
         y: pill.y + pill.height + 18
         width: Math.min(implicitWidth, 420)

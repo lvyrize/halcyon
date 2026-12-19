@@ -1,11 +1,11 @@
-# driftwm config from driftwm-dotfiles.
+# driftwm config from Driftwood.
 # The installer replaces @HOME@ with your home folder.
 # Every option is explained in /etc/driftwm/config.reference.toml.
 # Super+Alt+R reloads this file after you edit it.
 
 mod_key = "super"
 focus_follows_mouse = false
-window_placement = "auto"     # a new app opens beside the one you're in (never on top of it), and you fly to it
+window_placement = "center"   # a new app opens in the middle of your view; the shell moves big apps and games beside the one you're in
 
 autostart = [
   "qs -p ~/.config/driftwm/shell",                  # the dock, panels and notifications
@@ -43,7 +43,7 @@ outer_gap = 6.0               # space to the screen edge and the dock
 default_mode = "minimal"      # no title bars
 corner_radius = 12
 shadow = false
-blur = true                   # frost what's behind see-through apps like kitty
+blur = false                  # blur on every window stalls zoom and fly-to by 40-80 ms; kitty gets it below
 border_width = 1
 border_color = "#434343"      # set by the theme, see Settings in the dock
 border_color_focused = "#fdf5c9"
@@ -123,6 +123,10 @@ path = "@HOME@/Pictures/Wallpapers/driftwm-default.png"  # wallpaper
 # position = [3000, 0]        # canvas point for its middle (Y up)
 # size = [1908, 1030]
 
+[[window_rules]]
+app_id = "kitty"
+blur = true                    # frost behind the see-through terminal
+
 [mouse.on-window]
 "alt+middle" = "spawn @HOME@/.config/driftwm/shell/bin/maximize.py"
 "mod+left" = "move-window"
@@ -133,3 +137,8 @@ path = "@HOME@/Pictures/Wallpapers/driftwm-default.png"  # wallpaper
 
 [mouse.anywhere]
 "mod+wheel-scroll" = "zoom"
+
+# --- the launcher: frost what is behind it (Settings → Theme → Opacity makes it see-through) ---
+[[window_rules]]
+app_id = "drift-launcher"
+blur = true

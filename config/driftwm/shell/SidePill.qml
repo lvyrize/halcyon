@@ -19,8 +19,8 @@ Rectangle {
     implicitHeight: 24
     radius: 12
     color: on ? Theme.accent : (clickable && ma.containsMouse) ? Theme.c(0.12) : Theme.c(0)
-    Behavior on color { ColorAnimation { duration: 260; easing.type: Easing.OutCubic } }
-    Behavior on implicitWidth { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
+    Behavior on color { ColorAnimation { duration: Theme.dur(260); easing.type: Easing.OutCubic } }
+    Behavior on implicitWidth { NumberAnimation { duration: Theme.dur(300); easing.type: Easing.OutCubic } }
 
     MouseArea {
         id: ma
@@ -55,7 +55,7 @@ Rectangle {
             font.weight: p.bold ? Font.Bold : Font.DemiBold
             font.features: { "tnum": 1 }
             renderType: Text.QtRendering
-            Behavior on color { ColorAnimation { duration: 260 } }
+            Behavior on color { ColorAnimation { duration: Theme.dur(260) } }
         }
     }
 }

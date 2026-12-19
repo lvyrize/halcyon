@@ -66,7 +66,7 @@ Item {
                 width: 32; height: 32; radius: 10
                 anchors.verticalCenter: parent.verticalCenter
                 color: mma.containsMouse ? Theme.c(0.12) : Theme.c(0.07)
-                Behavior on color { ColorAnimation { duration: 200; easing.type: Easing.OutCubic } }
+                Behavior on color { ColorAnimation { duration: Theme.dur(200); easing.type: Easing.OutCubic } }
                 IconImage {
                     id: ic
                     anchors.centerIn: parent
@@ -75,7 +75,7 @@ Item {
                     asynchronous: true
                     visible: r.iconSrc !== ""
                     opacity: r.muted ? 0.25 : 1
-                    Behavior on opacity { NumberAnimation { duration: 200 } }
+                    Behavior on opacity { NumberAnimation { duration: Theme.dur(200) } }
                 }
                 Avatar {
                     visible: r.iconSrc === ""
@@ -90,7 +90,7 @@ Item {
                     name: r.node && !r.node.isSink ? "mic-off" : "volume-x"
                     size: 14
                     opacity: r.muted ? 1 : 0
-                    Behavior on opacity { NumberAnimation { duration: 200 } }
+                    Behavior on opacity { NumberAnimation { duration: Theme.dur(200) } }
                 }
                 MouseArea {
                     id: mma

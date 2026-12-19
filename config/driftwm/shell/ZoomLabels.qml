@@ -30,7 +30,7 @@ PanelWindow {
         id: fade
         anchors.fill: parent
         opacity: zl.active ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: 450; easing.type: Easing.InOutQuad } }
+        Behavior on opacity { NumberAnimation { duration: Theme.dur(450); easing.type: Easing.InOutQuad } }
 
         Repeater {
             model: zl.visible ? Spots._wins.filter(w => !w.is_widget) : []

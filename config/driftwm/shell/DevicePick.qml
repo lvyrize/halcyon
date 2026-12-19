@@ -16,8 +16,8 @@ Item {
     clip: true
     visible: height > 0.5             // no gap in the column while closed
     opacity: open ? 1 : 0
-    Behavior on height { NumberAnimation { duration: 320; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curve } }
-    Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+    Behavior on height { NumberAnimation { duration: Theme.dur(320); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curve } }
+    Behavior on opacity { NumberAnimation { duration: Theme.dur(220); easing.type: Easing.OutCubic } }
 
     Column {
         id: list
@@ -34,14 +34,14 @@ Item {
                 height: 30
                 radius: 9
                 color: on ? Theme.c(0.1) : ma.containsMouse ? Theme.c(0.06) : Theme.c(0)
-                Behavior on color { ColorAnimation { duration: 200; easing.type: Easing.OutCubic } }
+                Behavior on color { ColorAnimation { duration: Theme.dur(200); easing.type: Easing.OutCubic } }
                 Icon {
                     x: 10
                     anchors.verticalCenter: parent.verticalCenter
                     name: "check"
                     size: 13
                     opacity: row.on ? 1 : 0
-                    Behavior on opacity { NumberAnimation { duration: 200 } }
+                    Behavior on opacity { NumberAnimation { duration: Theme.dur(200) } }
                 }
                 T {
                     x: 32

@@ -1,12 +1,12 @@
 #!/bin/sh
-# The "driftwm-dotfiles" login session: driftwm or Hyprland, whichever Settings → Windows
+# The "Driftwood" login session: driftwm or Hyprland, whichever Settings → Windows
 # says. Flipping that switch runs bin/switch.sh, which leaves a note and closes the
 # compositor; this loop then starts the other one straight away, so there's no login
-# screen in between. Started by /usr/local/bin/driftwm-dotfiles-session.
+# screen in between. Started by /usr/local/bin/driftwood-session.
 SHELLDIR="$HOME/.config/driftwm/shell"
 RUN="${XDG_RUNTIME_DIR:-/tmp}"
-FLAG="$RUN/driftwm-dotfiles-switch"
-export DRIFTWM_DOTFILES_SESSION=1   # tells the shell that switching is possible here
+FLAG="$RUN/driftwood-switch"
+export DRIFTWOOD_SESSION=1   # tells the shell that switching is possible here
 
 mode() {
     python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("wm", "drift"))' \

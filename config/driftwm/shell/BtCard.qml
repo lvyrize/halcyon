@@ -48,7 +48,7 @@ Card {
             height: 32
             radius: 10
             color: dma.containsMouse ? Theme.c(0.07) : Theme.c(0)
-            Behavior on color { ColorAnimation { duration: 200; easing.type: Easing.OutCubic } }
+            Behavior on color { ColorAnimation { duration: Theme.dur(200); easing.type: Easing.OutCubic } }
             // a new device: connect as soon as pairing is done
             Connections {
                 target: dv.modelData

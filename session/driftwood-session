@@ -1,4 +1,4 @@
 #!/bin/sh
-# Login session from driftwm-dotfiles: driftwm or Hyprland, switchable from the dock's
+# Login session from Driftwood: driftwm or Hyprland, switchable from the dock's
 # Settings. The real script lives in your config so it can change without root.
 exec "$HOME/.config/driftwm/shell/bin/session.sh" "$@"

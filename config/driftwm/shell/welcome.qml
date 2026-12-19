@@ -20,7 +20,7 @@ ShellRoot {
                 { name: "First things to try", rows: [
                     [["Super", "Q"], "Open a terminal."],
                     [["Super", "R"], "Open the launcher: apps, open windows, emoji and files, each on its own tab. Type > to run a command."],
-                    [["Super", "D"], "The shelf: a map of your whole canvas, a note that saves itself and a focus timer. Resting the pointer on any screen edge shows a small tab for it too."],
+                    [["Super", "D"], "The shelf: a map of your whole canvas, a note that saves itself, a focus timer, a calculator and what your computer is up to. Rest the pointer on any screen edge and a slim rail slides out; click a tab to open it."],
                     [["Super", "Tab"], "Zoom out over everything, each window labelled with its number. Click one to go to it, or press Super+Tab again to go back."],
                     [["Alt", "Tab"], "Switch apps, most recent first. Hold Alt, tap Tab, let go."],
                     [["Super", "1-9"], "Go to an app by its number, wherever it is, and centre it. Open apps get the next free number."],
@@ -64,7 +64,7 @@ ShellRoot {
                     [["Super", "Q"], "Terminal (kitty)"],
                     [["Super", "R"], "Launcher: apps, windows, emoji and files (Tab switches). Sums like 12*7, > to run a command, Lock, Restart or Shut down"],
                     [["Super", "."], "Emoji: type a name, Enter copies it"],
-                    [["Super", "D"], "The shelf (also: rest the pointer on any screen edge). Map of the canvas, a note, a focus timer"],
+                    [["Super", "D"], "The shelf (also: rest the pointer on any screen edge). Map, note, timer, calculator, system"],
                     [["Super", "C"], "Close the window. Some apps keep running in the tray."],
                     [["Super", "L"], "Lock the screen. It also locks by itself after 10 minutes (Settings)."]
                 ] },
@@ -158,7 +158,7 @@ ShellRoot {
             opacity: 0
             Component.onCompleted: opacity = 1
             states: State { when: stage.leaving; PropertyChanges { stage.opacity: 0 } }
-            Behavior on opacity { NumberAnimation { duration: 320; easing.type: Easing.InOutQuad } }
+            Behavior on opacity { NumberAnimation { duration: Theme.dur(320); easing.type: Easing.InOutQuad } }
 
             focus: true
             Keys.onEscapePressed: root.close()
@@ -204,13 +204,13 @@ ShellRoot {
                                 height: 34
                                 radius: 17
                                 color: on ? Theme.accent : im.containsMouse ? Theme.c(0.08) : Theme.c(0)
-                                Behavior on color { ColorAnimation { duration: 260; easing.type: Easing.OutCubic } }
+                                Behavior on color { ColorAnimation { duration: Theme.dur(260); easing.type: Easing.OutCubic } }
                                 Icon { x: 13; anchors.verticalCenter: parent.verticalCenter; name: it.modelData.icon; dark: it.on; size: 15 }
                                 T {
                                     x: 38; anchors.verticalCenter: parent.verticalCenter
                                     text: it.modelData.nav
                                     color: it.on ? Theme.accentText : Theme.cream
-                                    Behavior on color { ColorAnimation { duration: 260 } }
+                                    Behavior on color { ColorAnimation { duration: Theme.dur(260) } }
                                 }
                                 MouseArea { id: im; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.page = it.index }
                             }
@@ -247,7 +247,7 @@ ShellRoot {
                             boundsBehavior: Flickable.StopAtBounds
                             visible: opacity > 0
                             opacity: root.page === index ? 1 : 0
-                            Behavior on opacity { NumberAnimation { duration: 280; easing.type: Easing.InOutQuad } }
+                            Behavior on opacity { NumberAnimation { duration: Theme.dur(280); easing.type: Easing.InOutQuad } }
                             onVisibleChanged: if (visible) contentY = 0
                             Column {
                                 id: col
