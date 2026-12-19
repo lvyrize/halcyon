@@ -10,7 +10,7 @@ Row {
     spacing: 2.5
     height: barHeight
     // the real thing (cava), when asked for in Settings and it's sending
-    readonly property bool live: Ui.cfg.visualizer && Cava.levels.length > 0
+    readonly property bool live: Cava.levels.length > 0
     readonly property bool active: w.playing && w.visible
     Timer {
         interval: 33

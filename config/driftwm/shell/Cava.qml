@@ -4,12 +4,12 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Mpris
 
-// Settings → Island → Music → Real visualizer: cava listening to what plays, only while music
+// The music wave: cava listening to what plays, only while music
 // plays. levels: one 0..1 value a bar, about 30 times a second.
 Singleton {
     id: root
-    readonly property bool want: Mpris.players.values.some(p => p.isPlaying)
-    readonly property bool on: Ui.cfg.visualizer && want
+    readonly property bool want: Ui.players.some(p => p.isPlaying)   // music apps only
+    readonly property bool on: want
     readonly property int bars: Math.max(3, Math.min(9, Ui.cfg.waveBars))
     property var levels: []
     readonly property string conf: Quickshell.env("HOME") + "/.cache/driftwm-shell/cava.conf"

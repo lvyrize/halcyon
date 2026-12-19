@@ -28,7 +28,6 @@ FileView {
         property string theme: "cream"
         property string leftButtons: "tray,vol"          // the island's buttons, by name (IslandBtns.qml)
         property string rightButtons: "settings,ntf"
-        property bool visualizer: false                  // the music wave follows the real sound (cava)
         property bool eqOn: false                        // the sound panel's equalizer
         property string eq: "0,0,0,0,0,0,0,0,0,0"        // its ten gains, dB
         property string chips: ""                        // beside the clock: weather, cpu, gpu, mem, temp, net
@@ -61,7 +60,8 @@ FileView {
         property bool trackTitle: true
         property int titleSeconds: 4
         property int waveBars: 5
-        property string musicExtra: ""            // more music apps, comma separated
+        property string musicExtra: ""            // more music apps (desktop ids), comma separated
+        property string musicOff: ""              // built-in music apps you switched off
         property bool wsPill: true                // Hyprland: dots when you switch workspace
         property int wsTime: 1400                 // ms the dots stay
         property int wsDots: 8

@@ -29,9 +29,10 @@ Singleton {
         "harmonoid", "tauon", "musikcube", "euphonica", "termusic", "ncspot", "cmus", "mpd", "kew"
     ]
     readonly property var musicExtra: cfg.musicExtra.split(",").map(m => m.trim().toLowerCase()).filter(m => m)
+    readonly property var musicOff: cfg.musicOff.split(",").map(m => m.trim().toLowerCase()).filter(m => m)
     function isMusic(p) {
         const id = [p.identity, p.desktopEntry, p.dbusName].join(" ").toLowerCase()
-        return musicApps.concat(musicExtra).some(m => id.includes(m))
+        return !musicOff.some(m => id.includes(m)) && musicApps.concat(musicExtra).some(m => id.includes(m))
     }
     readonly property var players: Mpris.players.values.filter(p => isMusic(p))
     readonly property var player: players.find(p => p.isPlaying) || players[0] || null

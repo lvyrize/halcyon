@@ -123,11 +123,8 @@ ShellRoot {
             { t: "sw", k: "dockMusic", icon: "music", title: "Music" },
             { t: "sw", k: "trackTitle", icon: "type", title: "Track titles" },
             { t: "step", k: "titleSeconds", icon: "timer", title: "Title stays for", min: 2, max: 12, step: 1, unit: " s", when: () => cfg.trackTitle },
-            { t: "step", k: "waveBars", icon: "audio-lines", title: "Wave bars", min: 3, max: 9, step: 1 },
-            { t: "sw", k: "visualizer", icon: "activity", title: "Real visualizer" }
-        ], [
-            { t: "field", k: "musicExtra", icon: "headphones", title: "Music apps", ph: "vlc, mpv", w: 240 }
-        ]],
+            { t: "step", k: "waveBars", icon: "audio-lines", title: "Wave bars", min: 3, max: 9, step: 1 }
+        ], { custom: "music" }],
         workspaces: [[
             { t: "sw", k: "wsPill", icon: "circle-dot", title: "Workspace dots" },
             { t: "step", k: "wsTime", icon: "timer", title: "Dots stay for", min: 600, max: 4000, step: 200, unit: " ms", when: () => cfg.wsPill },
@@ -496,7 +493,7 @@ ShellRoot {
                                     id: cardL
                                     required property var modelData
                                     width: pageCol.width
-                                    sourceComponent: modelData.custom ? ({ welcome: welcome, themes: themes, about: about, startup: startup, buttons: buttons })[modelData.custom] : rows
+                                    sourceComponent: modelData.custom ? ({ welcome: welcome, themes: themes, about: about, startup: startup, buttons: buttons, music: musicApps })[modelData.custom] : rows
                                     Component {
                                         id: rows
                                         SGroup {
@@ -530,6 +527,7 @@ ShellRoot {
         id: buttons
         SIslandBtns {}
     }
+    Component { id: musicApps; SMusicApps { } }
     Component {
         id: startup
         SStartup {}
