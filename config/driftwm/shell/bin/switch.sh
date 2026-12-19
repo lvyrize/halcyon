@@ -7,8 +7,8 @@ case "$to" in drift|hypr) ;; *) echo "usage: switch.sh drift|hypr" >&2; exit 2 ;
 RUN="${XDG_RUNTIME_DIR:-/tmp}"
 SHELLDIR="$HOME/.config/driftwm/shell"
 
-# only from the Driftwood login session: anywhere else nothing would start the other one
-[ -n "$DRIFTWOOD_SESSION" ] || { echo "switch.sh: not in the Driftwood session" >&2; exit 1; }
+# only from the Halcyon login session: anywhere else nothing would start the other one
+[ -n "$HALCYON_SESSION" ] || { echo "switch.sh: not in the Halcyon session" >&2; exit 1; }
 
 if [ -n "$HYPRLAND_INSTANCE_SIGNATURE" ] && [ "$XDG_CURRENT_DESKTOP" = Hyprland ]; then
     apps=$(hyprctl clients -j 2>/dev/null | python3 -c 'import json,sys
@@ -23,7 +23,7 @@ printf '%s\n' "$apps" | python3 -c 'import json,sys
 seen = []
 for a in sys.stdin.read().split():
     if a and a not in seen: seen.append(a)
-json.dump(seen, open(sys.argv[1], "w"))' "$RUN/driftwood-apps.json"
+json.dump(seen, open(sys.argv[1], "w"))' "$RUN/halcyon-apps.json"
 
 python3 -c 'import json,sys
 p = sys.argv[1]
@@ -31,7 +31,7 @@ try: s = json.load(open(p))
 except Exception: s = {}
 s["wm"] = sys.argv[2]
 json.dump(s, open(p, "w"), indent=4)' "$SHELLDIR/settings.json" "$to"
-touch "$RUN/driftwood-switch"
+touch "$RUN/halcyon-switch"
 
 if [ -n "$HYPRLAND_INSTANCE_SIGNATURE" ] && [ "$XDG_CURRENT_DESKTOP" = Hyprland ]; then
     hyprctl dispatch 'hl.dsp.exit()' >/dev/null

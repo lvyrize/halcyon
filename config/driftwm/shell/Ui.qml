@@ -87,12 +87,12 @@ Singleton {
 
     // Windows: driftwm's canvas or Hyprland. `hypr` is what's running right now. Switching
     // (bin/switch.sh) closes this compositor and opens the other with the same apps; only the
-    // Driftwood login session can do that, because its bin/session.sh starts the other.
+    // Halcyon login session can do that, because its bin/session.sh starts the other.
     // (both, because a Hyprland login can leave its signature behind in systemd's environment)
     readonly property bool hypr: (Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE") || "") !== ""
                                  && Quickshell.env("XDG_CURRENT_DESKTOP") === "Hyprland"
-    readonly property bool canSwitch: (Quickshell.env("DRIFTWOOD_SESSION") || "") !== ""
-    // Hyprland on its own (install-island.sh), not the Driftwood session: the wallpaper,
+    readonly property bool canSwitch: (Quickshell.env("HALCYON_SESSION") || "") !== ""
+    // Hyprland on its own (install-island.sh), not the Halcyon session: the wallpaper,
     // the window borders and the Drift/Hyprland switch belong to the user's own setup there
     readonly property bool plain: hypr && !canSwitch && serpSwitch === ""
     // your own Hyprland, taking turns with serpantinum: serpantinum-mods/scripts/shell-mode.sh

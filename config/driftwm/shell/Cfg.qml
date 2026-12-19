@@ -111,6 +111,6 @@ FileView {
         property string spotLabels: "always"      // label windows when zoomed out: always, tab, never
 
         // ---- windows ----
-        property string wm: "drift"               // which one the Driftwood session starts: drift or hypr
+        property string wm: "drift"               // which one the Halcyon session starts: drift or hypr
     }
 }

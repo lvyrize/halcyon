@@ -12,7 +12,7 @@ Rectangle {
     height: 186
 
     FileView {
-        path: Quickshell.env("HOME") + "/.local/state/driftwood/screentime.json"
+        path: Quickshell.env("HOME") + "/.local/state/halcyon/screentime.json"
         watchChanges: true
         printErrors: false
         onFileChanged: reload()

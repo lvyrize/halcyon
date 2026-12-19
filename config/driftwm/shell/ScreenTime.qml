@@ -5,11 +5,11 @@ import Quickshell.Io
 import Quickshell.Wayland
 
 // Screen time: every 10 seconds the focused app gets 10 more, unless you've been away for two
-// minutes. Kept per day for two weeks in ~/.local/state/driftwood/screentime.json, which the
+// minutes. Kept per day for two weeks in ~/.local/state/halcyon/screentime.json, which the
 // Welcome page in Settings reads.
 Singleton {
     id: root
-    readonly property string path: Quickshell.env("HOME") + "/.local/state/driftwood/screentime.json"
+    readonly property string path: Quickshell.env("HOME") + "/.local/state/halcyon/screentime.json"
     property var days: ({})
     property bool dirty: false
     function today() { return Qt.formatDate(new Date(), "yyyy-MM-dd") }
@@ -21,7 +21,7 @@ Singleton {
         printErrors: false
         onLoaded: { try { root.days = JSON.parse(text()) } catch (e) { root.days = {} } }
     }
-    Component.onCompleted: Quickshell.execDetached(["mkdir", "-p", Quickshell.env("HOME") + "/.local/state/driftwood"])
+    Component.onCompleted: Quickshell.execDetached(["mkdir", "-p", Quickshell.env("HOME") + "/.local/state/halcyon"])
 
     IdleMonitor { id: idle; timeout: 120; enabled: Ui.cfg.screenTime; respectInhibitors: true }
     Timer {

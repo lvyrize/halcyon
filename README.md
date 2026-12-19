@@ -1,6 +1,6 @@
-# Driftwood
+# Halcyon
 
-Driftwood is a small desktop for [driftwm](https://github.com/malbiruk/driftwm), the Wayland compositor where every window lives on one endless canvas. There are no workspaces. You move the view around the canvas, and a little dock at the top holds your apps, sound, clock, settings and notifications.
+Halcyon is a small desktop for [driftwm](https://github.com/malbiruk/driftwm), the Wayland compositor where every window lives on one endless canvas. There are no workspaces. You move the view around the canvas, and a little dock at the top holds your apps, sound, clock, settings and notifications.
 
 The dock is written in [Quickshell](https://quickshell.org) and uses about 100 MB of RAM. The wallpaper picker and the Welcome guide are separate windows that only run while they're open.
 
@@ -22,14 +22,14 @@ The dock is written in [Quickshell](https://quickshell.org) and uses about 100 M
 You need Arch Linux or an Arch-based distro (CachyOS, EndeavourOS, Manjaro and so on). Run this in a terminal:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/lvyrize/driftwood/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/lvyrize/halcyon/main/install.sh | bash
 ```
 
-It downloads the repo to `~/.local/share/driftwood` and runs the installer from there. If you'd rather read the script first, clone the repo and run it yourself:
+It downloads the repo to `~/.local/share/halcyon` and runs the installer from there. If you'd rather read the script first, clone the repo and run it yourself:
 
 ```bash
-git clone https://github.com/lvyrize/driftwood.git
-cd driftwood
+git clone https://github.com/lvyrize/halcyon.git
+cd halcyon
 ./install.sh
 ```
 
@@ -40,7 +40,7 @@ The installer shows what it's going to do and asks once before it starts. Then i
 3. moves your current `~/.config/driftwm` to a dated backup folder and puts the new config in its place;
 4. adds a starter wallpaper to `~/Pictures/Wallpapers`.
 
-When it's done, log out and pick Driftwood on the login screen. Without a login screen, run `driftwood-session` from a TTY. Other desktops you have installed, like Hyprland or GNOME, aren't touched.
+When it's done, log out and pick Halcyon on the login screen. Without a login screen, run `halcyon-session` from a TTY. Other desktops you have installed, like Hyprland or GNOME, aren't touched.
 
 | Option | What it does |
 |---|---|
@@ -55,7 +55,7 @@ On a distro that isn't Arch-based, install driftwm and Quickshell yourself, plus
 Already happy with Hyprland? You can add just the dock to it, with its panels, notifications, launcher, clipboard and screenshot tool:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/lvyrize/driftwood/main/install-island.sh | bash
+curl -fsSL https://raw.githubusercontent.com/lvyrize/halcyon/main/install-island.sh | bash
 ```
 
 It goes in `~/.config/quickshell/island` and starts with Hyprland from then on. Your Hyprland config gets one extra line that loads `island.lua` (or `island.conf` on Hyprland older than 0.57), and that file holds the island's startup line and, if you say yes, its keys. Your wallpaper, window borders and the rest of your config stay as they were. If you run waybar or another notification app, the installer reminds you to take it out.
@@ -105,7 +105,7 @@ On Hyprland (Settings → Windows → Hyprland) these change, the rest stay the 
 | Super+M | Fill the screen, again to undo |
 | Super+scroll | Next or previous workspace |
 
-Zooming out, Super+Tab and Live wallpapers need driftwm's canvas, so they're driftwm only. On Hyprland the wallpaper stays still. Switching only works in the Driftwood session from the login screen: it closes one window manager and the session opens the other. Hyprland's settings live in `~/.config/driftwm/hypr/hyprland.lua`. Your own `~/.config/hypr` isn't used or touched.
+Zooming out, Super+Tab and Live wallpapers need driftwm's canvas, so they're driftwm only. On Hyprland the wallpaper stays still. Switching only works in the Halcyon session from the login screen: it closes one window manager and the session opens the other. Hyprland's settings live in `~/.config/driftwm/hypr/hyprland.lua`. Your own `~/.config/hypr` isn't used or touched.
 
 With a mouse, drag empty space to move around and scroll over empty space to zoom. Super+left drag moves a window and Super+right drag resizes it. On a trackpad, swipe with three fingers to move and pinch to zoom.
 
@@ -136,7 +136,7 @@ What's in there besides the basics:
 
 The sound panel in the island has a ten-band equalizer with presets. It runs as a PipeWire filter and is the default output while it's on.
 
-Welcome shows today's screen time for each app and a bar for each of the last seven days. Time counts only while you're active, and the last two weeks are kept in `~/.local/state/driftwood/screentime.json`.
+Welcome shows today's screen time for each app and a bar for each of the last seven days. Time counts only while you're active, and the last two weeks are kept in `~/.local/state/halcyon/screentime.json`.
 
 ## Changing things
 
@@ -157,10 +157,10 @@ rm -rf ~/.config/driftwm
 mv ~/.config/driftwm.backup-<date> ~/.config/driftwm
 ```
 
-To remove the Driftwood login session:
+To remove the Halcyon login session:
 
 ```bash
-sudo rm /usr/local/bin/driftwood-session /usr/local/share/wayland-sessions/driftwood.desktop
+sudo rm /usr/local/bin/halcyon-session /usr/local/share/wayland-sessions/halcyon.desktop
 ```
 
 To remove driftwm itself, run `sudo pacman -R driftwm`.

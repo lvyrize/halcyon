@@ -10,7 +10,7 @@ Column {
     property string ram: ""
     Process {
         running: true
-        command: ["sh", "-c", 'for d in "$HOME/.local/share/driftwood" "$HOME/Documents/driftwm-dotfiles"; do [ -d "$d/.git" ] && { git -C "$d" log -1 --format="%h · %cs" 2>/dev/null; exit; }; done; echo local']
+        command: ["sh", "-c", 'for d in "$HOME/.local/share/halcyon" "$HOME/Documents/driftwm-dotfiles"; do [ -d "$d/.git" ] && { git -C "$d" log -1 --format="%h · %cs" 2>/dev/null; exit; }; done; echo local']
         stdout: StdioCollector { onStreamFinished: a.version = text.trim() }
     }
     Process {
@@ -35,7 +35,7 @@ Column {
             Column {
                 x: 124; anchors.verticalCenter: parent.verticalCenter
                 spacing: 5
-                T { text: "Driftwood"; bold: true; font.pixelSize: 22 }
+                T { text: "Halcyon"; bold: true; font.pixelSize: 22 }
                                 T { text: a.version ? "Version " + a.version : ""; dim: true; small: true }
             }
         }
@@ -51,7 +51,7 @@ Column {
     }
     Process {
         id: save
-        command: ["sh", "-c", 'f=$(zenity --file-selection --save --confirm-overwrite --title="Save settings" --filename="$HOME/driftwood-settings.json") && cp "$1" "$f"', "sh", Quickshell.shellDir + "/settings.json"]
+        command: ["sh", "-c", 'f=$(zenity --file-selection --save --confirm-overwrite --title="Save settings" --filename="$HOME/halcyon-settings.json") && cp "$1" "$f"', "sh", Quickshell.shellDir + "/settings.json"]
     }
     Process {
         id: load
@@ -67,7 +67,7 @@ Column {
     }
     SGroup {
         SRow { first: true; spec: ({ t: "btn", icon: "heart", title: "GitHub",
-                                    btns: [["", "Open", () => Quickshell.execDetached(["xdg-open", "https://github.com/lvyrize/driftwood"])]] }) }
+                                    btns: [["", "Open", () => Quickshell.execDetached(["xdg-open", "https://github.com/lvyrize/halcyon"])]] }) }
         SRow { visible: a.ram !== ""; spec: ({ t: "btn", icon: "memory-stick", title: "Memory", btns: [] })
             T { anchors.right: parent.right; anchors.rightMargin: 20; anchors.verticalCenter: parent.verticalCenter; text: a.ram + " MB"; dim: true } }
     }

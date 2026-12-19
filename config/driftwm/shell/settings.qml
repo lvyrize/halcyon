@@ -194,7 +194,7 @@ ShellRoot {
             { t: "sw", k: "ntfSound", icon: "speaker", title: "Sound" },
             { t: "sound", icon: "music", title: "Tone", when: () => cfg.ntfSound }
         ], [
-            { t: "btn", icon: "bell-ring", title: "Test notification", btns: [["bell-ring", "Send", () => root.sh("notify-send -a Driftwood 'It works' 'This is how notifications look.'")]] }
+            { t: "btn", icon: "bell-ring", title: "Test notification", btns: [["bell-ring", "Send", () => root.sh("notify-send -a Halcyon 'It works' 'This is how notifications look.'")]] }
         ]],
         shot: [[
             { t: "field", k: "shotDir", icon: "folder-open", title: "Folder", ph: "~/Pictures/Screenshots", w: 250 },
@@ -217,7 +217,7 @@ ShellRoot {
             { t: "sw", k: "idleMedia", icon: "music", title: "Awake while music plays" }
         ]],
         windows: [[
-            { t: "seg", icon: "app-window", title: "Windows", desc: Ui.canSwitch ? "" : "Needs the Driftwood session", opts: [["Drift", "drift"], ["Hyprland", "hypr"]], when: () => !Ui.hypr || Ui.canSwitch,
+            { t: "seg", icon: "app-window", title: "Windows", desc: Ui.canSwitch ? "" : "Needs the Halcyon session", opts: [["Drift", "drift"], ["Hyprland", "hypr"]], when: () => !Ui.hypr || Ui.canSwitch,
               get: () => root.askWm || (Ui.hypr ? "hypr" : "drift"),
               set: v => root.askWm = v === (Ui.hypr ? "hypr" : "drift") ? "" : v },
             { t: "btn", icon: "rotate-ccw", title: "Switch now?", desc: "Apps close and reopen", when: () => root.askWm !== "" && Ui.canSwitch,
@@ -559,7 +559,7 @@ ShellRoot {
                 Column {
                     x: 138; anchors.verticalCenter: parent.verticalCenter
                     spacing: 6
-                    T { text: "Driftwood"; bold: true; font.pixelSize: 24 }
+                    T { text: "Halcyon"; bold: true; font.pixelSize: 24 }
                 }
             }
         }

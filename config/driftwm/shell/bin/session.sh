@@ -1,12 +1,12 @@
 #!/bin/sh
-# The "Driftwood" login session: driftwm or Hyprland, whichever Settings → Windows
+# The "Halcyon" login session: driftwm or Hyprland, whichever Settings → Windows
 # says. Flipping that switch runs bin/switch.sh, which leaves a note and closes the
 # compositor; this loop then starts the other one straight away, so there's no login
-# screen in between. Started by /usr/local/bin/driftwood-session.
+# screen in between. Started by /usr/local/bin/halcyon-session.
 SHELLDIR="$HOME/.config/driftwm/shell"
 RUN="${XDG_RUNTIME_DIR:-/tmp}"
-FLAG="$RUN/driftwood-switch"
-export DRIFTWOOD_SESSION=1   # tells the shell that switching is possible here
+FLAG="$RUN/halcyon-switch"
+export HALCYON_SESSION=1   # tells the shell that switching is possible here
 
 mode() {
     python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("wm", "drift"))' \

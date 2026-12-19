@@ -29,7 +29,7 @@ Singleton {
 
     readonly property string conf: Quickshell.env("HOME") + "/.cache/driftwm-shell/eq.conf"
     property string target: ""          // the device the equalizer plays into
-    readonly property var node: Pipewire.nodes.values.find(n => n.name === "driftwood_eq") || null
+    readonly property var node: Pipewire.nodes.values.find(n => n.name === "halcyon_eq") || null
 
     function confText() {
         const nodes = freqs.map((f, i) => '{ type = builtin name = b' + i + ' label = ' + (i === 0 ? "bq_lowshelf" : i === 9 ? "bq_highshelf" : "bq_peaking")
@@ -44,8 +44,8 @@ Singleton {
             + '      node.description = "Equalizer"\n      media.name = "Equalizer"\n'
             + '      filter.graph = {\n        nodes = [\n            ' + nodes + '\n        ]\n        links = [\n            ' + links + '\n        ]\n      }\n'
             + '      audio.channels = 2\n      audio.position = [ FL FR ]\n'
-            + '      capture.props = { node.name = "driftwood_eq" media.class = Audio/Sink }\n'
-            + '      playback.props = { node.name = "driftwood_eq.out" node.passive = true'
+            + '      capture.props = { node.name = "halcyon_eq" media.class = Audio/Sink }\n'
+            + '      playback.props = { node.name = "halcyon_eq.out" node.passive = true'
             + (target ? ' target.object = "' + target + '"' : '') + ' }\n'
             + '    }\n  }\n]\n'
     }
@@ -53,7 +53,7 @@ Singleton {
 
     function start() {
         const d = Pipewire.defaultAudioSink
-        if (d && d.name !== "driftwood_eq") target = d.name
+        if (d && d.name !== "halcyon_eq") target = d.name
         Quickshell.execDetached(["mkdir", "-p", Quickshell.env("HOME") + "/.cache/driftwm-shell"])
         confFile.setText(confText())
     }
@@ -79,7 +79,7 @@ Singleton {
         id: apply
         interval: 60
         onTriggered: Quickshell.execDetached(["sh", "-c",
-            'id=$(pw-cli ls Node | awk \'/^[[:space:]]*id /{id=$2} /node.name = "driftwood_eq"$/{print id; exit}\' | tr -d ,); [ -n "$id" ] && pw-cli s "$id" Props "$1"',
+            'id=$(pw-cli ls Node | awk \'/^[[:space:]]*id /{id=$2} /node.name = "halcyon_eq"$/{print id; exit}\' | tr -d ,); [ -n "$id" ] && pw-cli s "$id" Props "$1"',
             "sh", '{ params = [ ' + root.gains.map((g, i) => '"b' + i + ':Gain" ' + g.toFixed(1)).join(" ") + ' ] }'])
     }
 }

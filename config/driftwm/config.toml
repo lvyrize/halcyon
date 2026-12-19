@@ -1,4 +1,4 @@
-# driftwm config from Driftwood.
+# driftwm config from Halcyon.
 # The installer replaces @HOME@ with your home folder.
 # Every option is explained in /etc/driftwm/config.reference.toml.
 # Super+Alt+R reloads this file after you edit it.

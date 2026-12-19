@@ -1,21 +1,21 @@
 #!/usr/bin/env bash
-# Installs the Driftwood island (the dock, its panels, notifications, launcher, clipboard and
+# Installs the Halcyon island (the dock, its panels, notifications, launcher, clipboard and
 # capture tool) on a plain Hyprland, without driftwm. Your Hyprland config, wallpaper and
 # window borders stay yours: the installer adds one line that loads its own small file.
 #
-#   curl -fsSL https://raw.githubusercontent.com/lvyrize/driftwood/main/install-island.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/lvyrize/halcyon/main/install-island.sh | bash
 #
 #   ./install-island.sh              asks a couple of things, then does everything
 #   ./install-island.sh --yes        no questions
 #   ./install-island.sh --uninstall  takes it out again
 set -euo pipefail
 
-REPO_URL="https://github.com/lvyrize/driftwood.git"
-CLONE_DIR="$HOME/.local/share/driftwood"
+REPO_URL="https://github.com/lvyrize/halcyon.git"
+CLONE_DIR="$HOME/.local/share/halcyon"
 DEST="${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/island"
 HYPR="${XDG_CONFIG_HOME:-$HOME/.config}/hypr"
 IPC="qs -c island ipc call island"
-MARK="Driftwood island (install-island.sh)"
+MARK="Halcyon island (install-island.sh)"
 
 # packages from the official Arch repos (other distros: install the same things yourself)
 PACKAGES=(
@@ -60,7 +60,7 @@ ask() {   # ask "Question" default(y/n)
 
 usage() {
   cat <<EOF
-Install the Driftwood island on Hyprland.
+Install the Halcyon island on Hyprland.
 
 Usage: ./install-island.sh [options]
 
@@ -115,7 +115,7 @@ fi
 SRC=$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd || true)
 if [ -z "$SRC" ] || [ ! -d "$SRC/config/driftwm/shell" ]; then
   command -v git >/dev/null || die "git is needed to download the files (on Arch: sudo pacman -S git)"
-  printf 'Downloading Driftwood to %s\n' "$CLONE_DIR"
+  printf 'Downloading Halcyon to %s\n' "$CLONE_DIR"
   if [ -d "$CLONE_DIR/.git" ]; then
     git -C "$CLONE_DIR" pull --ff-only -q || die "couldn't update $CLONE_DIR"
   else
