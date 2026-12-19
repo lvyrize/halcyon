@@ -27,6 +27,11 @@ ShellRoot {
         return i === "cloud-snow" ? "snow" : /rain|drizzle|lightning/.test(i) ? "rain"
              : i === "moon" ? "stars" : m >= 8 && m <= 10 ? "leaves" : ""
     }
+    // Super+Tab on Hyprland: every workspace side by side
+    LazyLoader {
+        active: Spots.hyprOv
+        Overview { screen: Quickshell.screens[0] }
+    }
     LazyLoader {
         active: Ui.cfg.widgets !== ""
         Widgets { screen: Quickshell.screens[0] }

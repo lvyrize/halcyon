@@ -14,7 +14,7 @@ hl.env("XDG_SESSION_TYPE", "wayland")
 hl.env("XDG_SESSION_DESKTOP", "Hyprland")
 
 -- Monitor: 1920x1080 at its top refresh rate, like driftwm's [[outputs]]
-hl.monitor({ output = "DP-3", mode = "1920x1080@239.65Hz", position = "0x0", scale = 1 })
+hl.monitor({ output = "DP-3", mode = "1920x1080@239.65Hz", position = "0x0", scale = 1, cm = "srgb" })   -- srgb: no switch to wide gamut (and a black flash) when an app goes fullscreen
 hl.monitor({ output = "", mode = "preferred", position = "auto", scale = 1 })
 
 hl.config({
@@ -100,6 +100,7 @@ hl.bind(mod .. " + ALT + F", hl.dsp.window.fullscreen({ mode = "maximized", acti
 hl.bind(mod .. " + M", hl.dsp.window.fullscreen({ mode = "maximized", action = "toggle" }))
 hl.bind(mod .. " + CTRL + F", hl.dsp.window.float({ action = "toggle" }))
 hl.bind(mod .. " + J", hl.dsp.layout("togglesplit"))
+hl.bind(mod .. " + Tab", hl.dsp.exec_cmd(ipc("overview")))   -- every workspace side by side (Overview.qml)
 hl.bind("ALT + Tab", hl.dsp.exec_cmd(ipc("next")))
 hl.bind("ALT + SHIFT + Tab", hl.dsp.exec_cmd(ipc("prev")))
 

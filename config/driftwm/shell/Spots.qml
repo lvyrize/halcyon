@@ -69,8 +69,11 @@ Singleton {
     property bool _ovOut: false        // the zoom-out has started
     property int _ovFull: -1           // the fullscreen window you zoomed out from
 
+    // Hyprland's overview (Overview.qml): open it, or ask it to zoom back in
+    property bool hyprOv: false
+    signal ovClose()
     function toggleOverview() {
-        if (Ui.hypr) return
+        if (Ui.hypr) { if (hyprOv) ovClose(); else hyprOv = true; return }
         if (overview && _ov) {
             const o = _ov
             overview = false
