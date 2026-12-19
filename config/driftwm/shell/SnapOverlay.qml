@@ -115,8 +115,8 @@ PanelWindow {
             x: Math.max(8, Math.min(ov.width - width - 8, veil.hx))
             y: above ? veil.hy - height - 10 : veil.hy + 10
             width: what.implicitWidth + 22; height: 28; radius: 10
-            color: Theme.ink
-            border.width: 1; border.color: Theme.c(0.14)
+            color: Theme.glass
+            border.width: 1; border.color: Theme.edge
             Row {
                 anchors.centerIn: parent
                 spacing: 8
@@ -215,8 +215,8 @@ PanelWindow {
             y: loupe.box + 6
             anchors.horizontalCenter: parent.horizontalCenter
             width: coord.implicitWidth + 18; height: 24; radius: 8
-            color: Theme.ink
-            border.width: 1; border.color: Theme.c(0.14)
+            color: Theme.glass
+            border.width: 1; border.color: Theme.edge
             T {
                 id: coord
                 anchors.centerIn: parent
@@ -242,8 +242,8 @@ PanelWindow {
             width: Math.max(big.implicitWidth, sub.implicitWidth) + 56
             height: 92
             radius: 24
-            color: Theme.k(0.78)
-            border.width: 1; border.color: Theme.c(0.1)
+            color: Theme.glass
+            border.width: 1; border.color: Theme.edge
             Column {
                 anchors.centerIn: parent
                 spacing: 6
@@ -291,8 +291,8 @@ PanelWindow {
             width: col.implicitWidth + 24
             height: col.implicitHeight + 24
             radius: 26
-            color: Theme.ink
-            border.width: 1; border.color: Theme.c(0.12)
+            color: Theme.glass
+            border.width: 1; border.color: Theme.edge
             Behavior on width { NumberAnimation { duration: Theme.dur(320); easing.type: Easing.OutCubic } }
             MouseArea { id: barMa; anchors.fill: parent; hoverEnabled: true }   // the toolbar isn't part of the picture
 

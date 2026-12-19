@@ -196,7 +196,7 @@ PanelWindow {
             radius: 26
             color: Theme.island
             border.width: 1
-            border.color: Theme.c(0.12)
+            border.color: Theme.edge
             clip: true
             MouseArea { anchors.fill: parent }   // clicks inside don't close it
 

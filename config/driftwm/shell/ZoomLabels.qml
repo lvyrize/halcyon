@@ -46,9 +46,9 @@ PanelWindow {
                 width: row.implicitWidth + 16
                 height: 28
                 radius: 14
-                color: Theme.ink
+                color: Theme.glass
                 border.width: 1
-                border.color: Theme.c(here ? 0.35 : 0.12)
+                border.color: here ? Theme.c(0.35) : Theme.edge
                 Row {
                     id: row
                     anchors.verticalCenter: parent.verticalCenter

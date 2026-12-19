@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Effects
 import Quickshell
 
 // What the lock screen shows: the wallpaper dimmed, a big clock, and the password pill.
@@ -22,8 +23,10 @@ Rectangle {
         asynchronous: true
         opacity: status === Image.Ready ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: Theme.dur(600); easing.type: Easing.InOutQuad } }
+        layer.enabled: true
+        layer.effect: MultiEffect { blurEnabled: true; blur: 1; blurMax: 48; saturation: 0.2 }
     }
-    Rectangle { anchors.fill: parent; color: Theme.k(0.55) }
+    Rectangle { anchors.fill: parent; color: Theme.k(0.4) }
 
     SystemClock { id: clock; precision: SystemClock.Minutes }
 
@@ -68,9 +71,9 @@ Rectangle {
         width: 320
         height: 50
         radius: 25
-        color: Theme.ink
+        color: Theme.glass
         border.width: 1
-        border.color: face.err !== "" ? Theme.accent : Theme.c(0.12)
+        border.color: face.err !== "" ? Theme.accent : Theme.edge
         Behavior on border.color { ColorAnimation { duration: Theme.dur(300) } }
 
         Icon { x: 20; name: "lock"; size: 16; opacity: 0.7; anchors.verticalCenter: parent.verticalCenter }

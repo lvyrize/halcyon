@@ -69,7 +69,7 @@ Item {
         Behavior on opacity { NumberAnimation { duration: Theme.dur(200) } }
         gradient: Gradient {
             GradientStop { position: 0; color: "transparent" }
-            GradientStop { position: 1; color: Theme.ink }
+            GradientStop { position: 1; color: Theme.glass }
         }
     }
 }

@@ -144,3 +144,9 @@ blur = true                    # frost behind the see-through terminal
 [[window_rules]]
 app_id = "drift-launcher"
 blur = true
+
+# --- desktop widgets: frost behind each card (Settings → Widgets) ---
+[[window_rules]]
+app_id = "drift-widgets"
+blur = true
+corner_radius = 22

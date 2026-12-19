@@ -1,32 +1,27 @@
 import QtQuick
 import Quickshell
-import Quickshell.Wayland
 
-// Settings → Widgets: cards on the desktop, under every window, stacked in one corner.
-PanelWindow {
-    id: w
-    readonly property string corner: Ui.cfg.widgetCorner
+// Settings → Widgets: cards on the desktop, under every window, stacked in one corner. Each is
+// its own window (WidgetWin), so the compositor can frost behind exactly that card.
+Scope {
+    id: ws
+    property var screen
     readonly property var list: String(Ui.cfg.widgets || "").split(",").filter(k => k)
-    anchors.top: corner.startsWith("top")
-    anchors.bottom: corner.startsWith("bottom")
-    anchors.left: corner.endsWith("left")
-    anchors.right: corner.endsWith("right")
-    margins.top: 70; margins.bottom: 28; margins.left: 28; margins.right: 28
-    implicitWidth: 260
-    implicitHeight: Math.max(1, col.implicitHeight)
-    color: "transparent"
-    exclusionMode: ExclusionMode.Ignore
-    WlrLayershell.layer: WlrLayer.Bottom
-    WlrLayershell.namespace: "drift-widgets"
-    Column {
-        id: col
-        spacing: 12
-        Repeater {
-            model: w.list
-            Loader {
-                required property string modelData
-                source: ({ clock: "WClock.qml", weather: "WWeather.qml", music: "WMusic.qml", calendar: "WCal.qml" })[modelData] || ""
-            }
+    property var heights: ({})
+    function offsetOf(i) {
+        let y = 0
+        for (let j = 0; j < i; j++) { const h = heights[list[j]] || 0; if (h > 1) y += h + 12 }
+        return y
+    }
+    Variants {
+        model: ws.list
+        WidgetWin {
+            required property string modelData
+            screen: ws.screen
+            kind: modelData
+            offset: ws.offsetOf(ws.list.indexOf(modelData))
+            onSized: h => { const m = Object.assign({}, ws.heights); m[modelData] = visible ? h : 0; ws.heights = m }
+            onVisibleChanged: sized(visible ? implicitHeight : 0)
         }
     }
 }

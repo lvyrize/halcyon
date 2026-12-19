@@ -1,6 +1,7 @@
 // The Welcome guide. Its own process, like the wallpaper picker: started by welcome.sh
 // (Super+/ or the first login), quits when closed, so it costs nothing the rest of the time.
 import QtQuick
+import QtQuick.Effects
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
@@ -8,6 +9,13 @@ import Quickshell.Wayland
 ShellRoot {
     id: root
     property int page: 0
+    // the wallpaper, for the frosted backdrop
+    property string wall: ""
+    Process {
+        running: true
+        command: ["sh", "-c", 'f=$(head -1 "$HOME/.cache/driftwm-walls/current" 2>/dev/null); [ -f "$f" ] || f=$(swww query 2>/dev/null | sed -n "s/.*image: //p" | head -1); [ -f "$f" ] || f=$(hyprctl hyprpaper listactive 2>/dev/null | sed -n "s/.* = //p" | head -1); case "$f" in *.png|*.jpg|*.jpeg|*.webp|*.PNG|*.JPG) echo "$f";; esac']
+        stdout: StdioCollector { onStreamFinished: root.wall = text.trim() }
+    }
 
     // Each page: title, intro, then groups of rows. A row is [keys, text] or [icon, text]
     // (a plain string in the first slot is an icon name, a list is key caps).
@@ -167,8 +175,24 @@ ShellRoot {
             Keys.onDownPressed: root.page = Math.min(root.pages.length - 1, root.page + 1)
             Keys.onTabPressed: root.page = (root.page + 1) % root.pages.length
 
-            // dim the desktop; clicking outside the card closes the guide
-            Rectangle { anchors.fill: parent; color: Theme.k(0.72) }
+            // behind it: the wallpaper, blurred, under a dark veil (as in Settings); clicking outside closes it
+            Rectangle { anchors.fill: parent; color: Theme.ink; opacity: 0.55 }
+            Image {
+                id: wallImg
+                anchors.fill: parent; anchors.margins: -60
+                source: root.wall ? "file://" + root.wall : ""
+                sourceSize.width: 640
+                fillMode: Image.PreserveAspectCrop
+                asynchronous: true
+                visible: false
+            }
+            MultiEffect {
+                anchors.fill: wallImg; source: wallImg
+                blurEnabled: true; blur: 1; blurMax: 64; saturation: 0.25
+                opacity: wallImg.status === Image.Ready ? 0.95 : 0
+                Behavior on opacity { NumberAnimation { duration: Theme.dur(500); easing.type: Easing.OutCubic } }
+            }
+            Rectangle { anchors.fill: parent; color: Theme.k(0.35) }
             MouseArea { anchors.fill: parent; onClicked: root.close() }
 
             Rectangle {
@@ -176,10 +200,10 @@ ShellRoot {
                 width: Math.min(900, parent.width - 80)
                 height: Math.min(600, parent.height - 80)
                 anchors.centerIn: parent
-                radius: 22
-                color: Theme.ink
+                radius: 26
+                color: Qt.rgba(Theme.ink.r, Theme.ink.g, Theme.ink.b, 0.34)
                 border.width: 1
-                border.color: Theme.c(0.10)
+                border.color: Theme.c(0.14)
                 MouseArea { anchors.fill: parent }   // clicks inside don't close it
 
                 // ---- left: page list ----

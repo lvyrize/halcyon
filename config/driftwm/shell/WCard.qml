@@ -8,6 +8,6 @@ Rectangle {
     radius: 22
     color: Theme.island
     border.width: 1
-    border.color: Theme.c(0.08)
+    border.color: Theme.edge
     Item { id: box; x: 18; y: 18; width: parent.width - 36 }
 }

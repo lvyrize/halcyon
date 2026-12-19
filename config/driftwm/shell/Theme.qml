@@ -25,6 +25,9 @@ Singleton {
     readonly property int radius: Math.max(4, Ui.cfg.radius)
     readonly property real solid: Math.max(0.4, Math.min(1, Ui.cfg.islandOpacity / 100))
     readonly property color island: Qt.rgba(ink.r, ink.g, ink.b, solid)
+    // the glass every panel is made of: that same see-through ink, and a light edge
+    readonly property color glass: island
+    readonly property color edge: c(0.13)
     readonly property int barHeight: 38          // the dock strip; windows start 6px below it
     readonly property int morph: 550             // island grow/shrink time
     readonly property var curve: [0.32, 0.72, 0, 1, 1, 1]   // smooth, Apple-like, no overshoot

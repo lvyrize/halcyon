@@ -40,7 +40,7 @@ Item {
         y: at.vert ? at.start : (at.side === "top" ? 0 : at.height - at.depth)
         width: at.vert ? at.depth : at.len
         height: at.vert ? at.len : at.depth
-        color: Theme.ink
+        color: Theme.glass
         topLeftRadius: at.side === "right" || at.side === "bottom" ? at.round : 0
         topRightRadius: at.side === "left" || at.side === "bottom" ? at.round : 0
         bottomLeftRadius: at.side === "right" || at.side === "top" ? at.round : 0

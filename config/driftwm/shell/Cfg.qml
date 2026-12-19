@@ -37,7 +37,7 @@ FileView {
         property string themeScheme: "scheme-tonal-spot"
         property string font: "Iosevka NF"
         property int radius: 16                   // the island's corners (panels add a little)
-        property int islandOpacity: 100           // percent
+        property int islandOpacity: 78            // percent: how solid the glass is
         property string soundPack: "off"                 // off, freedesktop, ocean (Sfx.qml)
         property int soundVolume: 60
         property bool sfx_volume: true
